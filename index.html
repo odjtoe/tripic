@@ -1661,6 +1661,7 @@
 
   <script>
     const SESSION_KEY = 'tripic_session_v2';
+    const SAVED_USER_ID_KEY = 'tripic_saved_userid_v2';
     const USERS_REGISTRY_KEY = 'tripic_users_registry_v2';
     const DEFAULT_SUPABASE_URL = 'https://prgfihjpnggozlwqgvso.supabase.co';
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_H05pAoINx2tS24M6uG_4DQ_xma6XgdI';
@@ -1706,6 +1707,7 @@
     let pressTimer = null;
     let authMode = 'login';
     let draggedStopIdx = null;
+    let savedUserIdPref = '';
     const legDistanceCache = new Map();
     const stopGeocodeCache = new Map();
 
@@ -2003,20 +2005,26 @@
     }
 
     function selectRangeDate(iso) {
-      if (!rangeState.selectingEnd || iso < rangeState.start) {
+      if (!rangeState.selectingEnd) {
         rangeState.start = iso;
         rangeState.end = iso;
         rangeState.selectingEnd = true;
       } else {
-        const d1 = parseIsoLocal(rangeState.start);
-        const d2 = parseIsoLocal(iso);
+        const anchor = rangeState.start || iso;
+        const earlierIso = iso < anchor ? iso : anchor;
+        const laterIso = iso < anchor ? anchor : iso;
+
+        const d1 = parseIsoLocal(earlierIso);
+        const d2 = parseIsoLocal(laterIso);
         const diffDays = Math.round((d2 - d1) / 86400000) + 1;
+
+        rangeState.start = earlierIso;
         if (diffDays > 10) {
           const capped = new Date(d1.getFullYear(), d1.getMonth(), d1.getDate() + 9);
           rangeState.end = toIsoLocal(capped.getFullYear(), capped.getMonth(), capped.getDate());
           showToast('최대 10일 코스까지 선택할 수 있어 자동 조정되었습니다.');
         } else {
-          rangeState.end = iso;
+          rangeState.end = laterIso;
         }
         rangeState.selectingEnd = false;
       }
@@ -2122,7 +2130,28 @@
       }
     }
 
+    function loadSavedUserId() {
+      try {
+        return localStorage.getItem(SAVED_USER_ID_KEY) || '';
+      } catch (e) {
+        return '';
+      }
+    }
+
+    function persistSavedUserId(userId) {
+      try {
+        const cleaned = (userId || '').trim();
+        savedUserIdPref = cleaned;
+        if (cleaned) {
+          localStorage.setItem(SAVED_USER_ID_KEY, cleaned);
+        } else {
+          localStorage.removeItem(SAVED_USER_ID_KEY);
+        }
+      } catch (e) {}
+    }
+
     function loadState() {
+      savedUserIdPref = loadSavedUserId();
       let activeUser = null;
       try {
         const rawSess = localStorage.getItem(SESSION_KEY);
@@ -2141,7 +2170,11 @@
     function saveState() {
       try {
         const userId = state.currentUser && state.currentUser.userId ? state.currentUser.userId : null;
-        localStorage.setItem(SESSION_KEY, JSON.stringify({ userId }));
+        localStorage.setItem(SESSION_KEY, JSON.stringify({
+          userId,
+          persistent: Boolean(userId),
+          updatedAt: new Date().toISOString()
+        }));
         saveUsersRegistry(state.users);
 
         const scopedPayload = {
@@ -2834,39 +2867,23 @@
           normalizeTripOwnership(targetTrip);
           if (!targetTrip.memberIds.includes(myId)) targetTrip.memberIds.push(myId);
           if (!targetTrip.members.includes(me)) targetTrip.members.push(me);
-        } else {
-          const baseTrip = payload && payload.days
-            ? {
-                ...payload,
-                id: payload.id || ('trip_joined_' + Date.now()),
-                ownerId: payload.ownerId || notif.senderId || 'owner_shared',
-                memberIds: Array.from(new Set([...(payload.memberIds || []), payload.ownerId || notif.senderId || 'owner_shared', myId])),
-                members: Array.from(new Set([...(payload.members || []), notif.senderName || '초대자', me]))
-              }
-            : {
-                id: 'trip_joined_' + Date.now(),
-                ownerId: notif.senderId || 'owner_shared',
-                memberIds: Array.from(new Set([notif.senderId || 'owner_shared', myId])),
-                title: `${notif.senderName || '동행자'}님과의 서울 힐링 여행`,
-                city: '서울특별시',
-                start: toIsoLocal(new Date().getFullYear(), new Date().getMonth(), new Date().getDate()),
-                end: toIsoLocal(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1),
-                people: '2명 (커플/친구)',
-                mode: 'shared',
-                members: [notif.senderName || '동행자', me],
-                days: {
-                  1: [
-                    { id: 'inv_1', name: '성수동 카페거리', cat: '감성 카페', time: '11:00', duration: '1시간 30분', desc: '성수 연무장길 감성 카페 투어', address: '서울특별시 성동구 연무장길 35', lat: 37.5445, lon: 127.0560, memo: '' },
-                    { id: 'inv_2', name: '서울숲', cat: '명소/산책', time: '14:00', duration: '2시간', desc: '도심 속 초록 산책 코스', address: '서울특별시 성동구 뚝섬로 273', lat: 37.5444, lon: 127.0374, memo: '' }
-                  ],
-                  2: [
-                    { id: 'inv_3', name: '연남동 경의선숲길', cat: '명소/산책', time: '12:00', duration: '2시간', desc: '소품샵과 브런치 골목 산책', address: '서울특별시 마포구 양화로23길 22-7', lat: 37.5618, lon: 126.9255, memo: '' }
-                  ]
-                }
-              };
-
+        } else if (payload && payload.days) {
+          const baseTrip = {
+            ...payload,
+            id: payload.id || ('trip_joined_' + Date.now()),
+            ownerId: payload.ownerId || notif.senderId || '',
+            memberIds: Array.from(new Set([...(payload.memberIds || []), payload.ownerId || notif.senderId || '', myId].filter(Boolean))),
+            members: Array.from(new Set([...(payload.members || []), notif.senderName || '동행자', me].filter(Boolean)))
+          };
           targetTrip = normalizeTripOwnership(baseTrip);
           state.trips.unshift(targetTrip);
+        }
+
+        if (!targetTrip) {
+          saveState();
+          closeModal();
+          showToast('초대된 여행 정보를 불러올 수 없습니다.');
+          return;
         }
 
         state.activeTripId = targetTrip.id;
@@ -2880,48 +2897,6 @@
         closeModal();
         showToast('초대를 거절했습니다.');
       }
-    }
-
-    function simulateIncomingInvite() {
-      const sampleFriends = ['민지', '준호', '서연', '현우'];
-      const friend = sampleFriends[Math.floor(Math.random() * sampleFriends.length)];
-      const friendCode = genCode();
-      const friendUserId = 'demo_' + friendCode.toLowerCase();
-      const todayIso = toIsoLocal(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
-      const nextIso = toIsoLocal(new Date().getFullYear(), new Date().getMonth(), new Date().getDate() + 1);
-
-      ingestIncomingNotification({
-        id: 'notif_sim_' + Date.now(),
-        type: 'invite',
-        title: `${friend}(${friendCode})님의 동행 초대`,
-        message: `${friend}님이 '서울 성수·연남 1박 2일' 여행 일정에 초대했습니다.`,
-        senderId: friendUserId,
-        senderName: `${friend}(${friendCode})`,
-        senderCode: friendCode,
-        status: 'pending',
-        read: false,
-        tripPayload: {
-          id: 'trip_sim_' + Date.now(),
-          ownerId: friendUserId,
-          memberIds: [friendUserId],
-          title: `${friend}님과 함께하는 서울 감성 코스`,
-          city: '서울특별시',
-          start: todayIso,
-          end: nextIso,
-          people: '2명 (커플/친구)',
-          mode: 'shared',
-          members: [`${friend}(${friendCode})`],
-          days: {
-            1: [
-              { id: 'sim_1', name: '성수동 카페거리', cat: '감성 카페', time: '11:30', duration: '1시간 30분', desc: '팝업스토어와 스페셜티 커피', address: '서울특별시 성동구 연무장길 35', lat: 37.5445, lon: 127.0560, memo: '' },
-              { id: 'sim_2', name: '서울숲', cat: '명소/산책', time: '14:00', duration: '2시간', desc: '여유로운 숲길 산책', address: '서울특별시 성동구 뚝섬로 273', lat: 37.5444, lon: 127.0374, memo: '' }
-            ],
-            2: [
-              { id: 'sim_3', name: '연남동 경의선숲길', cat: '명소/산책', time: '12:00', duration: '2시간', desc: '연트럴파크 맛집 탐방', address: '서울특별시 마포구 양화로23길 22-7', lat: 37.5618, lon: 126.9255, memo: '' }
-            ]
-          }
-        }
-      }, true);
     }
 
     function showToast(msg) {
@@ -3232,34 +3207,9 @@
       state.activeDay = 1;
       saveState();
       syncTripToSupabase(newTrip);
-      ingestIncomingNotification({
-        id: 'notif_trip_' + Date.now(),
-        type: 'info',
-        title: '새 여행 일정 생성 완료',
-        message: `'${newTrip.title}' (${newTrip.city}) 일정이 내 일정에 등록되었습니다.`,
-        read: false
-      }, false);
       resetCreateFormInputs();
       showToast(state.createMode === 'manual' ? '빈 일정표가 생성되었습니다.' : 'AI 맞춤 일정이 생성되었어요!');
       switchTab('route');
-    }
-
-    function buildTripSwitcherHtml(trip) {
-      return `
-        <div class="switcher-wrap">
-          <div class="switcher-label">
-            <span>내 여행 일정 ${state.trips.length}개</span>
-            <span style="color:var(--green);cursor:pointer;" onclick="setCreateMode('manual'); switchTab('create')">+ 새 일정</span>
-          </div>
-          <div class="trip-chips">
-            ${state.trips.map(t => `
-              <button type="button" class="trip-chip ${t.id === trip.id ? 'active' : ''}" onclick="selectTrip('${t.id}')">
-                ${escapeHtml(t.city)} · ${escapeHtml(t.title)}
-              </button>
-            `).join('')}
-          </div>
-        </div>
-      `;
     }
 
     /* TAB 1: 내 일정 (DAY 선택 박스 바로 위 동선 지도 포함) */
@@ -3399,7 +3349,7 @@
         `;
       }
 
-      container.innerHTML = buildTripSwitcherHtml(trip) + bannerHtml + mapBoxHtml + toolbarHtml + bodyHtml;
+      container.innerHTML = bannerHtml + mapBoxHtml + toolbarHtml + bodyHtml;
       bindStopDragAndDrop(container, editable);
       drawRouteCanvas(stops, trip.city);
       updateConsecutiveStopDistances(stops, trip.city);
@@ -4040,26 +3990,101 @@
       showToast('새 장소가 추가되었습니다.');
     }
 
-    async function replaceStop(idx) {
+    function replaceStop(idx) {
       const trip = getActiveTrip();
       if (!ensureCanEdit(trip)) return;
-      const coreCity = getCityCoreKeyword(trip.city);
-      const pool = SPOT_POOL[coreCity] || SPOT_POOL[trip.city] || SPOT_POOL['기본'];
-      const currentName = trip.days[state.activeDay][idx].name;
-      const candidates = pool.filter(p => p.name !== currentName);
-      const pick = candidates[Math.floor(Math.random() * candidates.length)] || pool[0];
-      trip.days[state.activeDay][idx] = {
-        ...trip.days[state.activeDay][idx],
-        name: pick.name,
-        cat: pick.cat,
-        desc: pick.desc,
-        address: '',
-        lat: null,
-        lon: null
+      const stops = trip.days[state.activeDay] || [];
+      const current = stops[idx];
+      if (!current) return;
+
+      selectedPlaceMeta = null;
+      acResults = [];
+      const cityHint = trip && trip.city ? ` (${escapeHtml(trip.city)} 지역 우선 검색)` : '';
+      const categories = ['맛집 탐방', '감성 카페', '명소/산책', '쇼핑/소품샵', '교통/역', '숙소/휴식'];
+      const catOptionsHtml = categories.map(c =>
+        `<option value="${escapeHtml(c)}" ${current.cat === c ? 'selected' : ''}>${escapeHtml(c)}</option>`
+      ).join('');
+
+      openModal(`
+        <div class="modal-title">DAY ${state.activeDay} 장소 수정</div>
+        <div class="field ac-wrap">
+          <label>장소 이름 또는 실제 주소 검색 *${cityHint}</label>
+          <input class="input" id="newStopName" autocomplete="off"
+                 value="${escapeHtml(current.name)}"
+                 placeholder="장소명 또는 도로명 주소"
+                 oninput="handlePlaceSearchInput(this.value)"
+                 onfocus="handlePlaceSearchInput(this.value)" />
+          <div class="ac-list" id="placeAcList"></div>
+        </div>
+        <div class="row-2">
+          <div class="field">
+            <label>카테고리</label>
+            <select id="newStopCat">
+              ${catOptionsHtml}
+            </select>
+          </div>
+          <div class="field">
+            <label>방문 시간</label>
+            <input class="input" id="newStopTime" value="${escapeHtml(current.time || '14:00')}" />
+          </div>
+        </div>
+        <div class="field">
+          <label>상세 주소 / 메모 설명</label>
+          <input class="input" id="newStopDesc" value="${escapeHtml(current.desc || '')}" placeholder="검색 결과 선택 시 실제 주소가 자동 입력됩니다" />
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-primary" onclick="saveReplacedStop(${idx})">수정 저장</button>
+        </div>
+      `);
+    }
+
+    async function saveReplacedStop(idx) {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+      const stops = trip.days[state.activeDay] || [];
+      const current = stops[idx];
+      if (!current) return;
+
+      const name = (document.getElementById('newStopName').value || '').trim();
+      if (!name) {
+        showToast('장소 이름 또는 주소를 입력해 주세요.');
+        return;
+      }
+
+      const cat = document.getElementById('newStopCat').value;
+      const time = (document.getElementById('newStopTime').value || '').trim() || current.time || '14:00';
+      const descVal = (document.getElementById('newStopDesc').value || '').trim();
+      const nameChanged = name !== current.name;
+
+      const addressVal = selectedPlaceMeta
+        ? selectedPlaceMeta.address
+        : (nameChanged ? '' : (current.address || ''));
+
+      const latVal = selectedPlaceMeta
+        ? selectedPlaceMeta.lat
+        : (nameChanged ? null : (typeof current.lat === 'number' ? current.lat : null));
+
+      const lonVal = selectedPlaceMeta
+        ? selectedPlaceMeta.lon
+        : (nameChanged ? null : (typeof current.lon === 'number' ? current.lon : null));
+
+      stops[idx] = {
+        ...current,
+        name,
+        cat,
+        time,
+        desc: descVal || addressVal || current.desc || '수정된 여행 장소',
+        address: addressVal,
+        lat: latVal,
+        lon: lonVal
       };
+
+      selectedPlaceMeta = null;
       await commitTripEdit(trip);
+      closeModal();
       renderActiveTab();
-      showToast(`'${pick.name}'(으)로 교체되었습니다.`);
+      showToast(`'${name}'(으)로 수정되었습니다.`);
     }
 
     function confirmDeleteStop(idx) {
@@ -4226,7 +4251,21 @@
           const ly = p.y > H * 0.55 ? p.y - 48 : p.y + 28;
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
-          ctx.roundRect(p.x - tw / 2, ly, tw, 28, 9);
+          if (typeof ctx.roundRect === 'function') {
+            ctx.roundRect(p.x - tw / 2, ly, tw, 28, 9);
+          } else {
+            const rx = p.x - tw / 2;
+            const ry = ly;
+            const rw = tw;
+            const rh = 28;
+            const rr = 9;
+            ctx.moveTo(rx + rr, ry);
+            ctx.arcTo(rx + rw, ry, rx + rw, ry + rh, rr);
+            ctx.arcTo(rx + rw, ry + rh, rx, ry + rh, rr);
+            ctx.arcTo(rx, ry + rh, rx, ry, rr);
+            ctx.arcTo(rx, ry, rx + rw, ry, rr);
+            ctx.closePath();
+          }
           ctx.fill();
           ctx.fillStyle = '#1E2421';
           ctx.fillText(label, p.x, ly + 19);
@@ -4405,32 +4444,7 @@
         }
       } catch (e) {}
 
-      const hostId = 'host_' + code.toLowerCase();
-      const sharedTrip = {
-        id: 'trip_shared_' + Date.now(),
-        ownerId: hostId,
-        memberIds: [hostId, myId],
-        title: `동행 코드(${code}) 공유 여행`,
-        city: '제주특별자치도',
-        start: new Date().toISOString().slice(0, 10),
-        end: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-        people: '2명 (커플/친구)',
-        mode: 'shared',
-        members: [`호스트(${code})`, me],
-        days: {
-          1: SPOT_POOL['제주'].slice(0, 3).map((s, i) => ({ ...s, id: 'sh_' + i, memo: '' })),
-          2: SPOT_POOL['제주'].slice(3, 5).map((s, i) => ({ ...s, id: 'sh2_' + i, memo: '' }))
-        },
-        lastEditor: me,
-        updatedAt: new Date().toISOString()
-      };
-      state.trips.unshift(sharedTrip);
-      state.activeTripId = sharedTrip.id;
-      state.activeDay = 1;
-      saveState();
-      closeModal();
-      switchTab('route');
-      showToast('동행 일정에 합류했습니다.');
+      showToast('해당 초대 코드로 공유된 일정을 찾을 수 없습니다.');
     }
 
     function openRenameModal(id) {
@@ -4519,15 +4533,15 @@
         return t.ownerId === actorId || memberIds.includes(actorId);
       });
 
-      const sortByDateAsc = (a, b) => {
-        const sa = (a.start || '').localeCompare(b.start || '');
+      const sortByDateDesc = (a, b) => {
+        const sa = (b.start || '').localeCompare(a.start || '');
         if (sa !== 0) return sa;
-        return (a.end || '').localeCompare(b.end || '');
+        return (b.end || '').localeCompare(a.end || '');
       };
 
-      const pastTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'past').sort(sortByDateAsc);
-      const todayTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'today').sort(sortByDateAsc);
-      const upcomingTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'upcoming').sort(sortByDateAsc);
+      const pastTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'past').sort(sortByDateDesc);
+      const todayTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'today').sort(sortByDateDesc);
+      const upcomingTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'upcoming').sort(sortByDateDesc);
 
       const renderSection = (title, badgeLabel, badgeBg, badgeColor, list, emptyMsg) => `
         <div class="card" style="padding:16px;">
@@ -4564,7 +4578,7 @@
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <div>
               <div style="font-size:16px;font-weight:800;">여행기록 (${myTrips.length})</div>
-              <div style="font-size:12px;color:var(--muted);margin-top:2px;">오늘(${todayIso}) 기준 · 날짜순 정렬</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">오늘(${todayIso}) 기준 · 최신순 정렬</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button type="button" class="btn btn-outline btn-sm" onclick="openJoinModal()">코드 합류</button>
@@ -4572,9 +4586,9 @@
             </div>
           </div>
         </div>
-        ${renderSection('다녀온 여행', '다녀온 여행', '#ECEEEB', '#55625B', pastTrips, '다녀온 여행 기록이 없습니다.')}
-        ${renderSection('당일 여행', '당일 여행', '#315C4C', '#FFFFFF', todayTrips, '오늘 진행 중인 여행이 없습니다.')}
         ${renderSection('다가오는 여행', '다가오는 여행', '#E7EEE8', '#315C4C', upcomingTrips, '예정된 다가오는 여행이 없습니다.')}
+        ${renderSection('당일 여행', '당일 여행', '#315C4C', '#FFFFFF', todayTrips, '오늘 진행 중인 여행이 없습니다.')}
+        ${renderSection('다녀온 여행', '다녀온 여행', '#ECEEEB', '#55625B', pastTrips, '다녀온 여행 기록이 없습니다.')}
       `;
     }
 
@@ -4651,7 +4665,6 @@
               <div class="code-val">${u.code}</div>
               <div style="display:flex;gap:8px;justify-content:center;margin-top:6px;">
                 <button type="button" class="btn btn-primary btn-sm" onclick="copyText('${u.code}')">코드 복사하기</button>
-                <button type="button" class="btn btn-outline btn-sm" onclick="simulateIncomingInvite()">초대 알림 테스트</button>
               </div>
             </div>
 
@@ -4682,13 +4695,20 @@
 
           <div class="field">
             <label>아이디</label>
-            <input class="input" id="authId" placeholder="사용할 아이디 입력 (이메일 불필요)" />
+            <input class="input" id="authId" value="${escapeHtml(authMode === 'login' ? savedUserIdPref : '')}" placeholder="사용할 아이디 입력 (이메일 불필요)" />
           </div>
 
           <div class="field">
             <label>비밀번호</label>
             <input class="input" type="password" id="authPw" placeholder="비밀번호 입력" />
           </div>
+
+          ${authMode === 'login' ? `
+            <label style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--text);margin-bottom:14px;cursor:pointer;">
+              <input type="checkbox" id="saveIdCheckbox" ${savedUserIdPref ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--green);" />
+              <span>아이디 자동저장</span>
+            </label>
+          ` : ''}
 
           <button type="button" class="btn btn-primary" onclick="submitAuth()">
             ${authMode === 'login' ? '아이디로 로그인' : '회원가입 완료'}
@@ -4701,7 +4721,6 @@
             <div class="code-val">${state.guestCode}</div>
             <div style="display:flex;gap:8px;justify-content:center;">
               <button type="button" class="btn btn-sage btn-sm" onclick="copyText('${state.guestCode}')">코드 복사</button>
-              <button type="button" class="btn btn-outline btn-sm" onclick="simulateIncomingInvite()">초대 알림 테스트</button>
             </div>
           </div>
         </div>
@@ -4770,6 +4789,7 @@
 
         state.users.push(newUser);
         saveUsersRegistry(state.users);
+        persistSavedUserId(newUser.userId);
         loadScopedAccountData(newUser);
         saveState();
         initSupabaseClient();
@@ -4807,6 +4827,8 @@
           showToast('아이디 또는 비밀번호가 일치하지 않습니다.');
           return;
         }
+        const saveIdChecked = document.getElementById('saveIdCheckbox')?.checked ?? true;
+        persistSavedUserId(saveIdChecked ? found.userId : '');
         loadScopedAccountData(found);
         saveState();
         initSupabaseClient();
@@ -4827,7 +4849,11 @@
     }
 
     function logout() {
+      const idToKeep = savedUserIdPref;
       loadScopedAccountData(null);
+      if (idToKeep) {
+        persistSavedUserId(idToKeep);
+      }
       saveState();
       initSupabaseClient();
       closeModal();
@@ -4862,6 +4888,9 @@
         } catch (e) {}
         const updatedUsers = state.users.filter(u => u.userId !== delId);
         saveUsersRegistry(updatedUsers);
+        if (savedUserIdPref === delId) {
+          persistSavedUserId('');
+        }
         loadScopedAccountData(null);
         state.users = updatedUsers;
       }
@@ -4880,12 +4909,9 @@
     }
 
     function copyText(txt) {
+      fallbackCopyText(txt);
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).catch(() => {
-          fallbackCopyText(txt);
-        });
-      } else {
-        fallbackCopyText(txt);
+        navigator.clipboard.writeText(txt).catch(() => {});
       }
       showToast(`초대 코드 [${txt}] 복사 완료.`);
     }
@@ -4923,6 +4949,8 @@
     }
 
     function initApp() {
+      if (window._appInitialized) return;
+      window._appInitialized = true;
       window._splashTimer = setTimeout(hideSplash, 1600);
       try {
         loadState();
@@ -4930,7 +4958,7 @@
         updateHeaderPill();
         updateBellBadge();
         renderRouteTab();
-        initSupabaseClient();
+        initSupabaseClient().catch(() => {});
       } catch (err) {
         console.error('Initialization error:', err);
       }
@@ -4942,6 +4970,7 @@
       initApp();
     }
     window.addEventListener('load', () => {
+      initApp();
       setTimeout(hideSplash, 1600);
     });
   </script>
