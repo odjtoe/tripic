@@ -663,6 +663,28 @@
       transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
+    .stop-card.draggable-stop {
+      cursor: grab;
+    }
+
+    .stop-card.draggable-stop:active {
+      cursor: grabbing;
+    }
+
+    .stop-card.dragging {
+      opacity: 0.45;
+      transform: scale(0.985);
+      box-shadow: 0 8px 22px rgba(49, 92, 76, 0.18);
+    }
+
+    .stop-card.drag-over-top {
+      border-top: 2.5px solid var(--green);
+    }
+
+    .stop-card.drag-over-bottom {
+      border-bottom: 2.5px solid var(--green);
+    }
+
     .stop-card.pressing {
       transform: scale(0.98);
       box-shadow: 0 0 0 2px var(--green);
@@ -757,6 +779,34 @@
       color: var(--danger);
       background: #FFF6F6;
       border-color: #F6D6D6;
+    }
+
+    /* Consecutive Stop Distance Connector */
+    .stop-distance-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: -2px 0 8px 12px;
+    }
+
+    .stop-distance-line {
+      width: 2px;
+      height: 16px;
+      background: var(--sage-dark);
+      border-radius: 2px;
+    }
+
+    .stop-distance-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--green);
+      background: var(--sage);
+      border: 1px solid var(--sage-dark);
+      padding: 3px 10px;
+      border-radius: 99px;
     }
 
     /* Forms & Inputs */
@@ -1267,7 +1317,7 @@
       margin-top: 10px;
     }
 
-    /* Bottom Navigation (3 Tabs) */
+    /* Bottom Navigation (4 Tabs) */
     nav.bottom-nav {
       position: fixed;
       bottom: 0;
@@ -1277,7 +1327,7 @@
       backdrop-filter: blur(10px);
       border-top: 1px solid var(--border);
       display: grid;
-      grid-template-columns: repeat(3, minmax(0, 1fr));
+      grid-template-columns: repeat(4, minmax(0, 1fr));
       padding: 8px 2px 12px;
       z-index: 50;
     }
@@ -1550,11 +1600,14 @@
         </div>
       </section>
 
-      <!-- TAB 3: 내 계정 -->
+      <!-- TAB 3: 여행기록 -->
+      <section id="tab-history" class="tab-panel"></section>
+
+      <!-- TAB 4: 내 계정 -->
       <section id="tab-account" class="tab-panel"></section>
     </main>
 
-    <!-- Bottom Navigation (3 Tabs) -->
+    <!-- Bottom Navigation (4 Tabs) -->
     <nav class="bottom-nav">
       <button type="button" class="nav-item active" data-tab="route" onclick="switchTab('route')">
         <span class="nav-ico">
@@ -1576,6 +1629,15 @@
           </svg>
         </span>
         <span>새 여행</span>
+      </button>
+      <button type="button" class="nav-item" data-tab="history" onclick="switchTab('history')">
+        <span class="nav-ico">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 8v4l3 3"/>
+            <circle cx="12" cy="12" r="9"/>
+          </svg>
+        </span>
+        <span>여행기록</span>
       </button>
       <button type="button" class="nav-item" data-tab="account" onclick="switchTab('account')">
         <span class="nav-ico">
@@ -1643,6 +1705,9 @@
 
     let pressTimer = null;
     let authMode = 'login';
+    let draggedStopIdx = null;
+    const legDistanceCache = new Map();
+    const stopGeocodeCache = new Map();
 
     const rangeState = {
       start: '',
@@ -2878,6 +2943,7 @@
       const activeBtn = document.querySelector('.nav-item.active');
       const tab = activeBtn ? activeBtn.getAttribute('data-tab') : 'route';
       if (tab === 'route') renderRouteTab();
+      else if (tab === 'history') renderHistoryTab();
       else if (tab === 'account') renderAccountTab();
     }
 
@@ -2890,6 +2956,7 @@
       if (targetNav) targetNav.classList.add('active');
       if (tab === 'route') renderRouteTab();
       if (tab === 'create') resetCreateFormInputs();
+      if (tab === 'history') renderHistoryTab();
       if (tab === 'account') renderAccountTab();
     }
 
@@ -3297,12 +3364,12 @@
       } else {
         bodyHtml = `
           <div class="hint-bar">
-            <span>${editable ? '카드를 1초 길게 누르면 맨 위/아래로 이동' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
+            <span>${editable ? '카드를 드래그하거나 1초 길게 눌러 순서 이동' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
             <span>${stops.length}곳</span>
           </div>
           ${stops.map((s, idx) => `
-            <div class="stop-card"
-                 ${editable ? `onpointerdown="startPress(event, ${idx})" onpointerup="cancelPress()" onpointerleave="cancelPress()" onpointercancel="cancelPress()"` : ''}>
+            <div class="stop-card ${editable ? 'draggable-stop' : ''}" data-stop-idx="${idx}"
+                 ${editable ? `draggable="true" onpointerdown="startPress(event, ${idx})" onpointerup="cancelPress()" onpointerleave="cancelPress()" onpointercancel="cancelPress()"` : ''}>
               <div class="stop-top">
                 <div class="stop-num">${idx + 1}</div>
                 <div class="stop-info">
@@ -3321,13 +3388,248 @@
                 ` : ''}
               </div>
             </div>
+            ${idx < stops.length - 1 ? `
+              <div class="stop-distance-row">
+                <span class="stop-distance-line"></span>
+                <span class="stop-distance-badge" id="stop-dist-${idx}">거리 계산 중...</span>
+              </div>
+            ` : ''}
           `).join('')}
           ${editable ? `<button type="button" class="btn btn-sage" style="margin-top:6px;" onclick="openAddStopModal()">+ DAY ${state.activeDay}에 장소 추가</button>` : ''}
         `;
       }
 
       container.innerHTML = buildTripSwitcherHtml(trip) + bannerHtml + mapBoxHtml + toolbarHtml + bodyHtml;
+      bindStopDragAndDrop(container, editable);
       drawRouteCanvas(stops, trip.city);
+      updateConsecutiveStopDistances(stops, trip.city);
+    }
+
+    async function reorderStopsByDrag(fromIdx, toIdx) {
+      if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+      const stops = trip.days[state.activeDay];
+      if (!Array.isArray(stops) || fromIdx < 0 || fromIdx >= stops.length || toIdx < 0 || toIdx >= stops.length) return;
+
+      const [moved] = stops.splice(fromIdx, 1);
+      stops.splice(toIdx, 0, moved);
+      await commitTripEdit(trip);
+      renderActiveTab();
+      showToast('일정 순서가 변경되었습니다.');
+    }
+
+    function bindStopDragAndDrop(container, editable) {
+      if (!editable || !container) return;
+      const cards = Array.from(container.querySelectorAll('.stop-card[data-stop-idx]'));
+
+      cards.forEach(card => {
+        card.addEventListener('dragstart', e => {
+          cancelPress();
+          draggedStopIdx = Number(card.getAttribute('data-stop-idx'));
+          card.classList.add('dragging');
+          if (e.dataTransfer) {
+            e.dataTransfer.effectAllowed = 'move';
+            e.dataTransfer.setData('text/plain', String(draggedStopIdx));
+          }
+        });
+
+        card.addEventListener('dragend', () => {
+          draggedStopIdx = null;
+          cards.forEach(c => c.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
+        });
+
+        card.addEventListener('dragover', e => {
+          e.preventDefault();
+          const targetIdx = Number(card.getAttribute('data-stop-idx'));
+          if (draggedStopIdx === null || draggedStopIdx === targetIdx) return;
+          const rect = card.getBoundingClientRect();
+          const isTop = (e.clientY - rect.top) < rect.height / 2;
+          cards.forEach(c => c.classList.remove('drag-over-top', 'drag-over-bottom'));
+          card.classList.add(isTop ? 'drag-over-top' : 'drag-over-bottom');
+        });
+
+        card.addEventListener('dragleave', () => {
+          card.classList.remove('drag-over-top', 'drag-over-bottom');
+        });
+
+        card.addEventListener('drop', async e => {
+          e.preventDefault();
+          const targetIdx = Number(card.getAttribute('data-stop-idx'));
+          const fromIdx = draggedStopIdx !== null
+            ? draggedStopIdx
+            : Number(e.dataTransfer ? e.dataTransfer.getData('text/plain') : NaN);
+          cards.forEach(c => c.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
+          if (!Number.isNaN(fromIdx) && fromIdx !== targetIdx) {
+            await reorderStopsByDrag(fromIdx, targetIdx);
+          }
+        });
+      });
+
+      // Touch drag support via number badge handle
+      let touchDragIdx = null;
+      let touchHoverIdx = null;
+      cards.forEach(card => {
+        const handle = card.querySelector('.stop-num');
+        if (!handle) return;
+        handle.addEventListener('touchstart', e => {
+          e.stopPropagation();
+          cancelPress();
+          touchDragIdx = Number(card.getAttribute('data-stop-idx'));
+          touchHoverIdx = touchDragIdx;
+          card.classList.add('dragging');
+        }, { passive: true });
+
+        handle.addEventListener('touchmove', e => {
+          if (touchDragIdx === null) return;
+          const touch = e.touches[0];
+          if (!touch) return;
+          e.preventDefault();
+          const el = document.elementFromPoint(touch.clientX, touch.clientY);
+          const overCard = el ? el.closest('.stop-card[data-stop-idx]') : null;
+          cards.forEach(c => c.classList.remove('drag-over-top', 'drag-over-bottom'));
+          if (overCard) {
+            const idx = Number(overCard.getAttribute('data-stop-idx'));
+            touchHoverIdx = idx;
+            if (idx !== touchDragIdx) {
+              overCard.classList.add(idx < touchDragIdx ? 'drag-over-top' : 'drag-over-bottom');
+            }
+          }
+        }, { passive: false });
+
+        handle.addEventListener('touchend', async () => {
+          if (touchDragIdx === null) return;
+          const from = touchDragIdx;
+          const to = touchHoverIdx;
+          touchDragIdx = null;
+          touchHoverIdx = null;
+          cards.forEach(c => c.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
+          if (to !== null && from !== to) {
+            await reorderStopsByDrag(from, to);
+          }
+        });
+      });
+    }
+
+    function formatDistanceMeters(meters) {
+      if (typeof meters !== 'number' || isNaN(meters) || meters < 0) return '거리 정보 없음';
+      if (meters < 1000) {
+        return `${Math.round(meters)}m`;
+      }
+      const km = meters / 1000;
+      return `${km >= 100 ? km.toFixed(0) : km.toFixed(1)}km`;
+    }
+
+    function calcHaversineMeters(lat1, lon1, lat2, lon2) {
+      const toRad = deg => (deg * Math.PI) / 180;
+      const R = 6371000;
+      const dLat = toRad(lat2 - lat1);
+      const dLon = toRad(lon2 - lon1);
+      const a =
+        Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+        Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+        Math.sin(dLon / 2) * Math.sin(dLon / 2);
+      const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+      return R * c;
+    }
+
+    async function resolveStopCoordinates(stop, city) {
+      if (!stop) return null;
+      if (typeof stop.lat === 'number' && typeof stop.lon === 'number' && !isNaN(stop.lat) && !isNaN(stop.lon)) {
+        return { lat: stop.lat, lon: stop.lon };
+      }
+
+      const normName = (stop.name || '').replace(/\s+/g, '').toLowerCase();
+      const localHit = LOCAL_PLACES_DB.find(p => {
+        const pNorm = p.name.replace(/\s+/g, '').toLowerCase();
+        return pNorm === normName || (normName.length >= 2 && pNorm.includes(normName));
+      });
+      if (localHit && typeof localHit.lat === 'number' && typeof localHit.lon === 'number') {
+        stop.lat = localHit.lat;
+        stop.lon = localHit.lon;
+        return { lat: localHit.lat, lon: localHit.lon };
+      }
+
+      const coreCity = getCityCoreKeyword(city || '');
+      const queryText = (stop.address && stop.address.trim())
+        ? stop.address.trim()
+        : `${coreCity ? coreCity + ' ' : ''}${(stop.name || '').trim()}`.trim();
+
+      if (!queryText) return null;
+      if (stopGeocodeCache.has(queryText)) {
+        const cached = stopGeocodeCache.get(queryText);
+        if (cached) {
+          stop.lat = cached.lat;
+          stop.lon = cached.lon;
+        }
+        return cached;
+      }
+
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ko&limit=1&q=${encodeURIComponent(queryText)}`;
+        const res = await fetch(nomUrl, { headers: { 'Accept': 'application/json' } });
+        const data = res.ok ? await res.json() : [];
+        if (Array.isArray(data) && data[0]) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
+          if (!isNaN(lat) && !isNaN(lon)) {
+            const coords = { lat, lon };
+            stopGeocodeCache.set(queryText, coords);
+            stop.lat = lat;
+            stop.lon = lon;
+            return coords;
+          }
+        }
+      } catch (e) {}
+
+      stopGeocodeCache.set(queryText, null);
+      return null;
+    }
+
+    async function fetchRealLegDistanceMeters(coordA, coordB) {
+      if (!coordA || !coordB) return null;
+      const cacheKey = `${coordA.lat.toFixed(5)},${coordA.lon.toFixed(5)}->${coordB.lat.toFixed(5)},${coordB.lon.toFixed(5)}`;
+      if (legDistanceCache.has(cacheKey)) {
+        return legDistanceCache.get(cacheKey);
+      }
+
+      try {
+        const osrmUrl = `https://router.project-osrm.org/route/v1/driving/${coordA.lon},${coordA.lat};${coordB.lon},${coordB.lat}?overview=false`;
+        const res = await fetch(osrmUrl);
+        if (res.ok) {
+          const data = await res.json();
+          if (data && data.code === 'Ok' && Array.isArray(data.routes) && data.routes[0] && typeof data.routes[0].distance === 'number') {
+            const dist = data.routes[0].distance;
+            legDistanceCache.set(cacheKey, dist);
+            return dist;
+          }
+        }
+      } catch (e) {}
+
+      const fallbackDist = calcHaversineMeters(coordA.lat, coordA.lon, coordB.lat, coordB.lon);
+      legDistanceCache.set(cacheKey, fallbackDist);
+      return fallbackDist;
+    }
+
+    async function updateConsecutiveStopDistances(stops, city) {
+      if (!Array.isArray(stops) || stops.length < 2) return;
+      const resolvedCoords = await Promise.all(stops.map(s => resolveStopCoordinates(s, city)));
+
+      for (let i = 0; i < stops.length - 1; i++) {
+        const badgeEl = document.getElementById(`stop-dist-${i}`);
+        if (!badgeEl) continue;
+        const c1 = resolvedCoords[i];
+        const c2 = resolvedCoords[i + 1];
+        if (!c1 || !c2) {
+          badgeEl.textContent = '거리 정보 없음';
+          continue;
+        }
+        const meters = await fetchRealLegDistanceMeters(c1, c2);
+        const currentBadge = document.getElementById(`stop-dist-${i}`);
+        if (currentBadge) {
+          currentBadge.textContent = formatDistanceMeters(meters);
+        }
+      }
     }
 
     function selectTrip(id) {
@@ -4161,45 +4463,137 @@
     function confirmDeleteTrip(id) {
       const trip = state.trips.find(t => t.id === id);
       if (!trip) return;
+      const editable = canEditTrip(trip);
       openModal(`
-        <div class="modal-title">여행 일정 삭제</div>
-        <p style="font-size:14px;color:var(--muted);"><strong>${escapeHtml(trip.title)}</strong> 일정을 완전히 삭제할까요?</p>
+        <div class="modal-title">${editable ? '여행 일정 삭제' : '내 목록에서 제거'}</div>
+        <p style="font-size:14px;color:var(--muted);line-height:1.5;">
+          <strong>${escapeHtml(trip.title)}</strong> 일정을 ${editable ? '완전히 삭제할까요?' : '내 목록에서 제거할까요?'}
+        </p>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
-          <button type="button" class="btn btn-danger" onclick="deleteTrip('${id}')">삭제하기</button>
+          <button type="button" class="btn btn-danger" onclick="deleteTrip('${id}')">${editable ? '삭제하기' : '제거하기'}</button>
         </div>
       `);
     }
 
-    function deleteTrip(id) {
+    async function deleteTrip(id) {
+      const target = state.trips.find(t => t.id === id);
       state.trips = state.trips.filter(t => t.id !== id);
       if (state.activeTripId === id) {
         state.activeTripId = state.trips[0] ? state.trips[0].id : null;
       }
       saveState();
+      if (target && canEditTrip(target)) {
+        try {
+          await sbRestFetch(`tripic_trips?id=eq.${encodeURIComponent(id)}`, {
+            method: 'DELETE',
+            headers: { 'Prefer': 'return=minimal' }
+          });
+        } catch (e) {}
+      }
       closeModal();
       renderActiveTab();
       showToast('일정이 삭제되었습니다.');
     }
 
-    /* Account & Auth */
+    function classifyTripByToday(trip, todayIso) {
+      const start = (trip.start || '').slice(0, 10) || todayIso;
+      const end = (trip.end || start).slice(0, 10);
+      if (end < todayIso) return 'past';
+      if (start > todayIso) return 'upcoming';
+      return 'today';
+    }
+
+    function renderHistoryTab() {
+      const el = document.getElementById('tab-history');
+      if (!el) return;
+
+      const now = new Date();
+      const todayIso = toIsoLocal(now.getFullYear(), now.getMonth(), now.getDate());
+      const actorId = getCurrentActorId();
+
+      const myTrips = (state.trips || []).filter(t => {
+        if (!t) return false;
+        normalizeTripOwnership(t);
+        const memberIds = Array.isArray(t.memberIds) ? t.memberIds : [];
+        return t.ownerId === actorId || memberIds.includes(actorId);
+      });
+
+      const sortByDateAsc = (a, b) => {
+        const sa = (a.start || '').localeCompare(b.start || '');
+        if (sa !== 0) return sa;
+        return (a.end || '').localeCompare(b.end || '');
+      };
+
+      const pastTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'past').sort(sortByDateAsc);
+      const todayTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'today').sort(sortByDateAsc);
+      const upcomingTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'upcoming').sort(sortByDateAsc);
+
+      const renderSection = (title, badgeLabel, badgeBg, badgeColor, list, emptyMsg) => `
+        <div class="card" style="padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <span style="font-size:15px;font-weight:800;color:var(--text);">${title}</span>
+            <span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--sage);color:var(--green);">${list.length}개</span>
+          </div>
+          ${list.length === 0 ? `
+            <div style="font-size:12.5px;color:var(--muted);padding:6px 2px;">${emptyMsg}</div>
+          ` : list.map(t => {
+            const editable = canEditTrip(t);
+            const totalStops = Object.values(t.days || {}).reduce((sum, arr) => sum + (Array.isArray(arr) ? arr.length : 0), 0);
+            return `
+              <div class="saved-card ${t.id === state.activeTripId ? 'current' : ''}" style="margin-bottom:10px;">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px;">
+                  <span style="font-size:12px;color:var(--green);font-weight:700;">${escapeHtml(t.city)} · ${Object.keys(t.days || {}).length}일 코스</span>
+                  <span style="font-size:11px;font-weight:800;padding:3px 8px;border-radius:8px;background:${badgeBg};color:${badgeColor};">${badgeLabel}</span>
+                </div>
+                <div style="font-size:15.5px;font-weight:800;margin:3px 0;">${escapeHtml(t.title)}</div>
+                <div style="font-size:12px;color:var(--muted);margin-bottom:10px;">${escapeHtml(t.start)} ~ ${escapeHtml(t.end)} · 동행 ${t.members.length}명 · 장소 ${totalStops}곳</div>
+                <div style="display:flex;gap:7px;">
+                  <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="selectTrip('${t.id}'); switchTab('route')">일정 열기</button>
+                  ${editable ? `<button type="button" class="btn btn-sage btn-sm" onclick="openRenameModal('${t.id}')">이름 변경</button>` : ''}
+                  <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteTrip('${t.id}')">${editable ? '삭제' : '목록 제거'}</button>
+                </div>
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
+
+      el.innerHTML = `
+        <div class="card" style="padding:15px 16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <div>
+              <div style="font-size:16px;font-weight:800;">여행기록 (${myTrips.length})</div>
+              <div style="font-size:12px;color:var(--muted);margin-top:2px;">오늘(${todayIso}) 기준 · 날짜순 정렬</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-outline btn-sm" onclick="openJoinModal()">코드 합류</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="setCreateMode('manual'); switchTab('create')">+ 새 일정</button>
+            </div>
+          </div>
+        </div>
+        ${renderSection('다녀온 여행', '다녀온 여행', '#ECEEEB', '#55625B', pastTrips, '다녀온 여행 기록이 없습니다.')}
+        ${renderSection('당일 여행', '당일 여행', '#315C4C', '#FFFFFF', todayTrips, '오늘 진행 중인 여행이 없습니다.')}
+        ${renderSection('다가오는 여행', '다가오는 여행', '#E7EEE8', '#315C4C', upcomingTrips, '예정된 다가오는 여행이 없습니다.')}
+      `;
+    }
+
     function validateNickname() {
       const inp = document.getElementById('authNick');
       const err = document.getElementById('nickErr');
       if (!inp || !err) return true;
       const val = inp.value.trim();
-      const hasJamo = /[ㄱ-ㅎㅏ-ㅣ]/.test(val);
-      if (val.length === 0) {
+      if (!val) {
         err.classList.remove('show');
-        return false;
-      }
-      if (hasJamo) {
-        err.textContent = '한글 초성이나 단독 모음(ㄱ~ㅎ, ㅏ~ㅣ)은 사용할 수 없습니다.';
-        err.classList.add('show');
         return false;
       }
       if (val.length < 2) {
         err.textContent = '닉네임은 2글자 이상 입력해 주세요.';
+        err.classList.add('show');
+        return false;
+      }
+      if (/[ㄱ-ㅎㅏ-ㅣ]/.test(val)) {
+        err.textContent = '한글 초성이나 단독 모음(예: ㄱ, ㅏ)은 사용할 수 없습니다.';
         err.classList.add('show');
         return false;
       }
@@ -4238,36 +4632,6 @@
         </div>
       `;
 
-      const savedTripsHtml = `
-        <div style="display:flex;justify-content:space-between;align-items:center;margin:14px 0 10px;">
-          <h3 style="font-size:16px;font-weight:800;">내 여행 보관함 (${state.trips.length})</h3>
-          <div style="display:flex;gap:6px;">
-            <button type="button" class="btn btn-outline btn-sm" onclick="openJoinModal()">코드 합류</button>
-            <button type="button" class="btn btn-primary btn-sm" onclick="setCreateMode('manual'); switchTab('create')">+ 새 일정</button>
-          </div>
-        </div>
-        ${state.trips.length === 0 ? `
-          <div class="card" style="text-align:center;padding:24px 16px;color:var(--muted);font-size:13px;">
-            저장된 여행 일정이 아직 없습니다.
-          </div>
-        ` : state.trips.map(t => {
-          const editable = canEditTrip(t);
-          return `
-            <div class="saved-card ${t.id === state.activeTripId ? 'current' : ''}">
-              ${t.id === state.activeTripId ? '<span class="badge-now">현재 보는 일정</span>' : ''}
-              <div style="font-size:12px;color:var(--green);font-weight:700;">${escapeHtml(t.city)} · ${Object.keys(t.days).length}일 코스</div>
-              <div style="font-size:16px;font-weight:800;margin:4px 0;">${escapeHtml(t.title)}</div>
-              <div style="font-size:12.5px;color:var(--muted);margin-bottom:12px;">${escapeHtml(t.start)} ~ ${escapeHtml(t.end)} · 동행 ${t.members.length}명</div>
-              <div style="display:flex;gap:7px;">
-                <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="selectTrip('${t.id}'); switchTab('route')">일정 열기</button>
-                ${editable ? `<button type="button" class="btn btn-sage btn-sm" onclick="openRenameModal('${t.id}')">이름 변경</button>` : ''}
-                <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteTrip('${t.id}')">${editable ? '삭제' : '목록 제거'}</button>
-              </div>
-            </div>
-          `;
-        }).join('')}
-      `;
-
       if (state.currentUser) {
         const u = state.currentUser;
         el.innerHTML = `
@@ -4296,7 +4660,6 @@
               <button type="button" class="btn btn-danger" onclick="confirmDeleteAccount()">계정 탈퇴</button>
             </div>
           </div>
-          ${savedTripsHtml}
           ${supabaseCardHtml}
         `;
         return;
@@ -4342,7 +4705,6 @@
             </div>
           </div>
         </div>
-        ${savedTripsHtml}
         ${supabaseCardHtml}
       `;
     }
