@@ -18,6 +18,19 @@
       --border: #E3E6E1;
       --danger: #D9383A;
       --shadow: 0 6px 20px rgba(49, 92, 76, 0.07);
+      --page-bg: #ECEBE4;
+      --header-bg: rgba(248, 247, 243, 0.94);
+      --banner-from: #315C4C;
+      --banner-to: #24483B;
+      --live: #00E68A;
+      --map-bg: #EEF4EF;
+      --map-land: #E6EFE8;
+      --map-blob: #D7E7DC;
+      --tint: #F4F8F5;
+      --tint-card: #FBFDFB;
+      --tint-input: #FCFDFC;
+      --past-bg: #ECEEEB;
+      --past-fg: #55625B;
     }
 
     * {
@@ -47,7 +60,7 @@
 
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
-      background: #ECEBE4;
+      background: var(--page-bg);
       color: var(--text);
       display: flex;
       justify-content: center;
@@ -150,7 +163,7 @@
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(248, 247, 243, 0.94);
+      background: var(--header-bg);
       backdrop-filter: blur(10px);
       padding: 13px 18px;
       display: flex;
@@ -475,7 +488,7 @@
 
     /* Route Banner */
     .route-banner {
-      background: linear-gradient(135deg, #315C4C 0%, #24483B 100%);
+      background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%);
       color: #fff;
       border-radius: 20px;
       padding: 18px;
@@ -583,7 +596,7 @@
       width: 8px;
       height: 8px;
       border-radius: 50%;
-      background: #00E68A;
+      background: var(--live);
       margin-right: 6px;
       box-shadow: 0 0 0 3px rgba(0, 230, 138, 0.25);
     }
@@ -613,7 +626,7 @@
       height: 210px;
       border-radius: 12px;
       overflow: hidden;
-      background: #EEF4EF;
+      background: var(--map-bg);
     }
 
     #kakaoMapContainer {
@@ -630,7 +643,7 @@
       width: 100%;
       height: 100%;
       border-radius: 12px;
-      background: #EEF4EF;
+      background: var(--map-bg);
       display: block;
     }
 
@@ -1234,7 +1247,7 @@
 
     .range-trigger.open {
       border-color: var(--green);
-      background: #FCFDFC;
+      background: var(--tint-input);
     }
 
     .range-col {
@@ -1403,7 +1416,7 @@
 
     .saved-card.current {
       border-color: var(--green);
-      background: #FBFDFB;
+      background: var(--tint-card);
     }
 
     .badge-now {
@@ -1472,7 +1485,7 @@
     }
 
     .notif-item.unread {
-      background: #F4F8F5;
+      background: var(--tint);
       border-color: var(--green);
     }
 
@@ -1623,6 +1636,64 @@
     #toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
+    }
+
+
+    /* ===== 여행기록 구역 구분 (시안 1 · 그라데이션 포인트) ===== */
+    /* 다가오는 여행: 에메랄드 상단 선 + 민트 그라데이션 */
+    .history-upcoming {
+      background: linear-gradient(160deg, #EDFAF3 0%, #FFFFFF 55%);
+      border: 1px solid #CDEBDA;
+      border-top: 4px solid var(--emerald);
+    }
+
+    /* 당일 여행: 짙은 초록 그라데이션 + 빛 번짐 (가장 강조) */
+    .history-today {
+      background:
+        radial-gradient(120% 120% at 100% 0%, rgba(0, 184, 107, 0.6) 0%, rgba(0, 184, 107, 0) 50%),
+        linear-gradient(135deg, var(--green) 0%, var(--green-dark) 100%);
+      border: none;
+      box-shadow: 0 14px 30px rgba(35, 68, 56, 0.32);
+    }
+
+    .history-today .history-head {
+      border-bottom-color: rgba(255, 255, 255, 0.2) !important;
+    }
+
+    .history-today .history-title {
+      color: #FFFFFF !important;
+    }
+
+    .history-today .saved-card {
+      border-color: transparent;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.18);
+    }
+
+    .history-today > div[style*="color:var(--muted)"] {
+      color: rgba(255, 255, 255, 0.8) !important;
+    }
+
+    /* 다녀온 여행: 회색 점선 + 바랜 카드 */
+    .history-past {
+      background: #F2F3F0;
+      border: 1.5px dashed #C9CEC9;
+      box-shadow: none;
+    }
+
+    .history-past .saved-card {
+      filter: grayscale(0.9);
+      opacity: 0.82;
+      background: #FAFAF8;
+    }
+
+    /* ===== 내 일정 · 일정 카드 (시안 2 · 소프트 레이어) ===== */
+    .stop-card {
+      border-color: transparent;
+      box-shadow: 0 6px 18px rgba(49, 92, 76, 0.08), inset 4px 0 0 var(--emerald);
+    }
+
+    .stop-num {
+      box-shadow: 0 0 0 4px var(--sage);
     }
 
     /* 로그인 전 잠금: 하단 메뉴·알림 숨김 */
@@ -5524,7 +5595,7 @@
           kakaoMapState.polyline = new maps.Polyline({
             path: validPoints,
             strokeWeight: 4,
-            strokeColor: '#315C4C',
+            strokeColor: cssVar('--green', '#315C4C'),
             strokeOpacity: 0.88,
             strokeStyle: 'dashed'
           });
@@ -5558,6 +5629,15 @@
       }
     }
 
+    function cssVar(name, fallback) {
+      try {
+        const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+        return v || fallback;
+      } catch (e) {
+        return fallback;
+      }
+    }
+
     function drawRouteCanvas(stops, city) {
       setTimeout(() => {
         const canvas = document.getElementById('routeCanvas');
@@ -5567,9 +5647,9 @@
         const H = canvas.height;
         ctx.clearRect(0, 0, W, H);
 
-        ctx.fillStyle = '#E6EFE8';
+        ctx.fillStyle = cssVar('--map-land', '#E6EFE8');
         ctx.fillRect(0, 0, W, H);
-        ctx.fillStyle = '#D7E7DC';
+        ctx.fillStyle = cssVar('--map-blob', '#D7E7DC');
         ctx.beginPath();
         ctx.arc(W * 0.85, H * 0.2, 160, 0, Math.PI * 2);
         ctx.fill();
@@ -5592,12 +5672,14 @@
           ctx.stroke();
         }
 
-        ctx.fillStyle = 'rgba(49, 92, 76, 0.14)';
+        ctx.globalAlpha = 0.14;
+        ctx.fillStyle = cssVar('--green', '#315C4C');
         ctx.font = '800 32px sans-serif';
         ctx.fillText(city + ' MAP', 26, 46);
+        ctx.globalAlpha = 1;
 
         if (!stops.length) {
-          ctx.fillStyle = '#315C4C';
+          ctx.fillStyle = cssVar('--green', '#315C4C');
           ctx.font = '700 21px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('장소를 추가하면 이동 경로가 지도에 표시됩니다', W / 2, H / 2);
@@ -5634,7 +5716,7 @@
         });
 
         ctx.save();
-        ctx.strokeStyle = '#315C4C';
+        ctx.strokeStyle = cssVar('--green', '#315C4C');
         ctx.lineWidth = 6;
         ctx.setLineDash([12, 10]);
         ctx.beginPath();
@@ -5643,7 +5725,7 @@
         ctx.restore();
 
         pts.forEach((p, i) => {
-          ctx.fillStyle = i === pts.length - 1 ? '#00B86B' : '#315C4C';
+          ctx.fillStyle = i === pts.length - 1 ? cssVar('--emerald', '#00B86B') : cssVar('--green', '#315C4C');
           ctx.beginPath();
           ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
           ctx.fill();
@@ -5678,7 +5760,7 @@
             ctx.closePath();
           }
           ctx.fill();
-          ctx.fillStyle = '#1E2421';
+          ctx.fillStyle = cssVar('--text', '#1E2421');
           ctx.fillText(label, p.x, ly + 19);
         });
         ctx.textAlign = 'left';
@@ -5952,10 +6034,10 @@
       const todayTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'today').sort(sortByDateDesc);
       const upcomingTrips = myTrips.filter(t => classifyTripByToday(t, todayIso) === 'upcoming').sort(sortByDateDesc);
 
-      const renderSection = (title, badgeLabel, badgeBg, badgeColor, list, emptyMsg) => `
-        <div class="card" style="padding:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">
-            <span style="font-size:15px;font-weight:800;color:var(--text);">${title}</span>
+      const renderSection = (title, badgeLabel, badgeBg, badgeColor, list, emptyMsg, kind) => `
+        <div class="card history-section history-${kind}" style="padding:16px;">
+          <div class="history-head" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;padding-bottom:8px;border-bottom:1px solid var(--border);">
+            <span class="history-title" style="font-size:15px;font-weight:800;color:var(--text);">${title}</span>
             <span style="font-size:11.5px;font-weight:800;padding:3px 9px;border-radius:99px;background:var(--sage);color:var(--green);">${list.length}개</span>
           </div>
           ${list.length === 0 ? `
@@ -5995,9 +6077,9 @@
             </div>
           </div>
         </div>
-        ${renderSection('다가오는 여행', '다가오는 여행', '#E7EEE8', '#315C4C', upcomingTrips, '예정된 다가오는 여행이 없습니다.')}
-        ${renderSection('당일 여행', '당일 여행', '#315C4C', '#FFFFFF', todayTrips, '오늘 진행 중인 여행이 없습니다.')}
-        ${renderSection('다녀온 여행', '다녀온 여행', '#ECEEEB', '#55625B', pastTrips, '다녀온 여행 기록이 없습니다.')}
+        ${renderSection('다가오는 여행', '다가오는 여행', 'var(--sage)', 'var(--green)', upcomingTrips, '예정된 다가오는 여행이 없습니다.', 'upcoming')}
+        ${renderSection('당일 여행', '당일 여행', 'var(--green)', '#FFFFFF', todayTrips, '오늘 진행 중인 여행이 없습니다.', 'today')}
+        ${renderSection('다녀온 여행', '다녀온 여행', 'var(--past-bg)', 'var(--past-fg)', pastTrips, '다녀온 여행 기록이 없습니다.', 'past')}
       `;
     }
 
