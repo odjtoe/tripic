@@ -2400,6 +2400,16 @@
       return trip.ownerId === actorId || memberIds.includes(actorId);
     }
 
+    // 관리자 여부 (profiles.role, 로그인 시 불러옴)
+    function isAdmin() {
+      return Boolean(state.currentUser && state.currentUser.role === 'admin');
+    }
+
+    // 화면 표시용: '닉네임(코드)'에서 개인 초대코드를 빼고 닉네임만 표시 (저장 데이터는 그대로)
+    function displayMemberName(label) {
+      return String(label || '').replace(/\s*\([A-Z0-9]{4}\)$/, '');
+    }
+
     function isTripOwner(trip) {
       const actorId = getCurrentActorId();
       return Boolean(trip && actorId && trip.ownerId === actorId);
@@ -4002,7 +4012,7 @@
           </div>
           <div class="collab-bar">
             <div class="member-avatars">
-              ${trip.members.map(m => `<span class="member-tag">${ICONS.user} ${escapeHtml(m)}</span>`).join('')}
+              ${trip.members.map(m => `<span class="member-tag">${ICONS.user} ${escapeHtml(displayMemberName(m))}</span>`).join('')}
             </div>
             ${editable ? `<button type="button" class="invite-mini-btn" onclick="openInviteModal()">+ 동행자 초대</button>` : ''}
           </div>
@@ -4012,7 +4022,7 @@
                 ? `<span class="live-dot"></span><span id="collabLivePeersText">${escapeHtml(formatLivePeersText())}</span>`
                 : `<span>열람 전용 · 초대된 동행자만 편집 가능</span>`}
             </div>
-            ${trip.lastEditor ? `<span style="opacity:0.8;font-size:11px;">최근: ${escapeHtml(trip.lastEditor)}</span>` : ''}
+            ${trip.lastEditor ? `<span style="opacity:0.8;font-size:11px;">최근: ${escapeHtml(displayMemberName(trip.lastEditor))}</span>` : ''}
           </div>
         </div>
       `;
@@ -4023,7 +4033,7 @@
             <span style="font-size:12.5px;font-weight:800;color:var(--green);">DAY ${state.activeDay} 이동 동선 지도</span>
             <div style="display:flex;align-items:center;gap:6px;">
               <span style="font-size:11.5px;color:var(--muted);">총 ${stops.length}개 경유지</span>
-              <button type="button" class="map-key-btn" onclick="openKakaoKeyModal()">${kakaoMapState.appKey ? '카카오맵 키 수정' : '카카오맵 연동'}</button>
+              ${isAdmin() ? `<button type="button" class="map-key-btn" onclick="openKakaoKeyModal()">${kakaoMapState.appKey ? '카카오맵 키 수정' : '카카오맵 연동'}</button>` : ''}
             </div>
           </div>
           <div class="map-stage">
@@ -5313,6 +5323,7 @@
     }
 
     function openKakaoKeyModal() {
+      if (!isAdmin()) return;
       openModal(`
         <div class="modal-title">카카오맵 Open API 연동 설정</div>
         <p style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px;">
@@ -6073,7 +6084,7 @@
               <button type="button" class="btn btn-danger" onclick="confirmDeleteAccount()">계정 탈퇴</button>
             </div>
           </div>
-          ${supabaseCardHtml}
+          ${u.role === 'admin' ? supabaseCardHtml : ''}
         `;
         return;
       }
