@@ -1625,6 +1625,38 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    /* 로그인 전 잠금: 하단 메뉴·알림 숨김 */
+    body.auth-locked nav.bottom-nav,
+    body.auth-locked .header-actions {
+      display: none;
+    }
+
+    body.auth-locked .brand {
+      pointer-events: none;
+    }
+
+    body.auth-locked main {
+      padding-bottom: 32px;
+    }
+
+    .auth-hero {
+      padding: 18px 4px 16px;
+    }
+
+    .auth-hero-title {
+      font-size: 21px;
+      font-weight: 900;
+      color: var(--text);
+      letter-spacing: -0.02em;
+      margin-bottom: 6px;
+    }
+
+    .auth-hero-desc {
+      font-size: 13.5px;
+      color: var(--muted);
+      line-height: 1.55;
+    }
+
     /* Copy Notification Card */
     #copyNotice {
       position: fixed;
@@ -2339,32 +2371,38 @@
       renderRangeCalendar();
     }
 
+    /* ===== 회원 · 세션 (Supabase Auth) ===== */
+    const AUTH_EMAIL_DOMAIN = 'tripic.app';
+    const LOGIN_ID_RULE = /^[A-Za-z0-9]{4,15}$/;
+    const LEGACY_GUEST_STATE_KEY = 'tripic_app_state_v2_guest';
+    let authSession = null;
+
     function getCurrentActorId() {
-      if (state.currentUser && state.currentUser.userId) {
-        return state.currentUser.userId;
-      }
-      if (!state.guestId) {
-        state.guestId = 'guest_' + (state.guestCode || genCode());
-      }
-      return state.guestId;
+      return state.currentUser && state.currentUser.id ? state.currentUser.id : null;
     }
 
     function getCurrentActorLabel() {
       if (state.currentUser && state.currentUser.nickname) {
         return `${state.currentUser.nickname}(${state.currentUser.code})`;
       }
-      return `게스트(${getMyCode()})`;
+      return '';
     }
 
-    function getScopedStateKey(userId) {
-      return userId ? `tripic_app_state_v2_${userId}` : 'tripic_app_state_v2_guest';
+    function getScopedStateKey(uid) {
+      return uid ? `tripic_app_state_v3_${uid}` : null;
     }
 
     function canEditTrip(trip) {
       if (!trip) return false;
       const actorId = getCurrentActorId();
+      if (!actorId) return false;
       const memberIds = Array.isArray(trip.memberIds) ? trip.memberIds : [];
       return trip.ownerId === actorId || memberIds.includes(actorId);
+    }
+
+    function isTripOwner(trip) {
+      const actorId = getCurrentActorId();
+      return Boolean(trip && actorId && trip.ownerId === actorId);
     }
 
     function ensureCanEdit(trip) {
@@ -2378,59 +2416,43 @@
     function normalizeTripOwnership(trip) {
       if (!trip) return trip;
       const actorId = getCurrentActorId();
-      if (!trip.ownerId) {
+      if (!trip.ownerId && actorId) {
         trip.ownerId = actorId;
       }
       if (!Array.isArray(trip.memberIds)) {
-        trip.memberIds = [trip.ownerId];
-      } else if (!trip.memberIds.includes(trip.ownerId)) {
+        trip.memberIds = trip.ownerId ? [trip.ownerId] : [];
+      } else if (trip.ownerId && !trip.memberIds.includes(trip.ownerId)) {
         trip.memberIds.unshift(trip.ownerId);
       }
+      if (!Array.isArray(trip.members)) trip.members = [];
       return trip;
     }
 
-    function loadUsersRegistry() {
-      try {
-        const raw = localStorage.getItem(USERS_REGISTRY_KEY);
-        const parsed = raw ? JSON.parse(raw) : [];
-        return Array.isArray(parsed) ? parsed : [];
-      } catch (e) {
-        return [];
-      }
-    }
-
-    function saveUsersRegistry(usersList) {
-      try {
-        localStorage.setItem(USERS_REGISTRY_KEY, JSON.stringify(usersList || []));
-      } catch (e) {}
-    }
-
     function loadScopedAccountData(userObj) {
-      const users = loadUsersRegistry();
-      const userId = userObj && userObj.userId ? userObj.userId : null;
-      const key = getScopedStateKey(userId);
+      const uid = userObj && userObj.id ? userObj.id : null;
+      const key = getScopedStateKey(uid);
 
       let loaded = null;
-      try {
-        const raw = localStorage.getItem(key);
-        if (raw) loaded = JSON.parse(raw);
-      } catch (e) {}
-
-      const preservedGuestCode = (loaded && loaded.guestCode) || state.guestCode || genCode();
-      const preservedGuestId = (loaded && loaded.guestId) || state.guestId || ('guest_' + preservedGuestCode);
+      if (key) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (raw) loaded = JSON.parse(raw);
+        } catch (e) {}
+      }
 
       state = {
-        trips: Array.isArray(loaded && loaded.trips) ? loaded.trips.map(normalizeTripOwnership) : [],
+        trips: Array.isArray(loaded && loaded.trips) ? loaded.trips : [],
         activeTripId: (loaded && loaded.activeTripId) || null,
         activeDay: (loaded && loaded.activeDay) || 1,
         viewMode: (loaded && loaded.viewMode) || 'timeline',
         createMode: (loaded && loaded.createMode) || 'manual',
         currentUser: userObj || null,
-        users,
-        guestId: preservedGuestId,
-        guestCode: preservedGuestCode,
+        users: [],
+        guestId: null,
+        guestCode: null,
         notifications: Array.isArray(loaded && loaded.notifications) ? loaded.notifications : []
       };
+      state.trips.forEach(normalizeTripOwnership);
 
       if (state.activeTripId && !state.trips.some(t => t.id === state.activeTripId)) {
         state.activeTripId = state.trips[0] ? state.trips[0].id : null;
@@ -2457,49 +2479,38 @@
       } catch (e) {}
     }
 
+    // 예전 버전이 기기에 저장해 둔 회원 목록(평문 비밀번호 포함)과 세션 정보 삭제
+    function purgeLegacyLocalSecrets() {
+      try {
+        localStorage.removeItem(USERS_REGISTRY_KEY);
+        localStorage.removeItem(SESSION_KEY);
+      } catch (e) {}
+    }
+
     function loadState() {
       savedUserIdPref = loadSavedUserId();
-      let activeUser = null;
-      try {
-        const rawSess = localStorage.getItem(SESSION_KEY);
-        if (rawSess) {
-          const sess = JSON.parse(rawSess);
-          if (sess && sess.userId) {
-            const reg = loadUsersRegistry();
-            activeUser = reg.find(u => u.userId === sess.userId) || sess;
-          }
-        }
-      } catch (e) {}
-
-      loadScopedAccountData(activeUser);
+      purgeLegacyLocalSecrets();
+      loadScopedAccountData(null);
     }
 
     function saveState() {
-      try {
-        const userId = state.currentUser && state.currentUser.userId ? state.currentUser.userId : null;
-        localStorage.setItem(SESSION_KEY, JSON.stringify({
-          userId,
-          persistent: Boolean(userId),
-          updatedAt: new Date().toISOString()
-        }));
-        saveUsersRegistry(state.users);
-
-        const scopedPayload = {
-          trips: state.trips,
-          activeTripId: state.activeTripId,
-          activeDay: state.activeDay,
-          viewMode: state.viewMode,
-          createMode: state.createMode,
-          guestId: state.guestId,
-          guestCode: state.guestCode,
-          notifications: state.notifications
-        };
-        localStorage.setItem(getScopedStateKey(userId), JSON.stringify(scopedPayload));
-      } catch (e) {}
+      const key = getScopedStateKey(getCurrentActorId());
+      if (key) {
+        try {
+          localStorage.setItem(key, JSON.stringify({
+            trips: state.trips,
+            activeTripId: state.activeTripId,
+            activeDay: state.activeDay,
+            viewMode: state.viewMode,
+            createMode: state.createMode,
+            notifications: state.notifications
+          }));
+        } catch (e) {}
+      }
       updateBellBadge();
     }
 
-    /* Supabase REST + Optional Realtime */
+    /* Supabase REST (로그인 토큰으로 호출 → DB 보안 규칙 적용) */
     async function sbRestFetch(pathWithQuery, options = {}) {
       const baseUrl = normalizeSupabaseUrl(supabaseConfig.url);
       const apiKey = (supabaseConfig.anonKey || '').trim();
@@ -2508,7 +2519,10 @@
         'Content-Type': 'application/json',
         ...(options.headers || {})
       };
-      if (apiKey && !apiKey.startsWith('sb_publishable_')) {
+      const token = authSession && authSession.access_token;
+      if (token) {
+        headers['Authorization'] = `Bearer ${token}`;
+      } else if (apiKey && !apiKey.startsWith('sb_publishable_')) {
         headers['Authorization'] = `Bearer ${apiKey}`;
       }
       const res = await fetch(`${baseUrl}/rest/v1/${pathWithQuery}`, {
@@ -2532,17 +2546,63 @@
       return data;
     }
 
+    function sbRpc(fnName, args = {}) {
+      return sbRestFetch(`rpc/${fnName}`, { method: 'POST', body: args });
+    }
+
+    // Edge Function 호출 (withAuth: 로그인 토큰 포함)
+    async function callEdgeFunction(name, body, withAuth) {
+      const baseUrl = normalizeSupabaseUrl(supabaseConfig.url);
+      const apiKey = (supabaseConfig.anonKey || '').trim();
+      const headers = { 'apikey': apiKey, 'Content-Type': 'application/json' };
+      if (withAuth && authSession && authSession.access_token) {
+        headers['Authorization'] = `Bearer ${authSession.access_token}`;
+      }
+      const res = await fetch(`${baseUrl}/functions/v1/${name}`, {
+        method: 'POST',
+        headers,
+        body: JSON.stringify(body || {})
+      });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (e) {}
+      if (!res.ok) {
+        const err = new Error((data && (data.message || data.error)) || `HTTP ${res.status}`);
+        err.code = data && data.error;
+        err.status = res.status;
+        throw err;
+      }
+      return data;
+    }
+
+    // DB 함수 오류 코드를 안내 문구로 변환
+    function friendlyDbError(e) {
+      const msg = String((e && e.message) || '');
+      const map = {
+        NOT_AUTHENTICATED: '로그인이 필요합니다.',
+        INVITE_NOT_FOUND: '초대를 찾을 수 없습니다. 이미 처리되었거나 취소된 초대입니다.',
+        INVITE_DECLINED: '이미 거절한 초대입니다.',
+        TRIP_NOT_FOUND: '초대된 여행이 삭제되어 합류할 수 없습니다.',
+        OWNER_CHANGE_NOT_ALLOWED: '방장은 변경할 수 없습니다.',
+        MEMBER_ADD_NOT_ALLOWED: '동행자는 초대 수락 또는 코드 합류로만 추가할 수 있습니다.'
+      };
+      const hit = Object.keys(map).find(k => msg.includes(k));
+      return hit ? map[hit] : (msg || '요청을 처리하지 못했습니다.');
+    }
+
     async function checkSupabaseRestHealth() {
       try {
-        await sbRestFetch('tripic_users?select=user_id&limit=1');
-        return { ok: true, reason: '' };
+        const baseUrl = normalizeSupabaseUrl(supabaseConfig.url);
+        const res = await fetch(`${baseUrl}/auth/v1/health`, {
+          headers: { 'apikey': (supabaseConfig.anonKey || '').trim() }
+        });
+        if (res.ok) return { ok: true, reason: '' };
+        if (res.status === 401 || res.status === 403) {
+          return { ok: false, reason: `권한/키 확인 필요 (HTTP ${res.status})` };
+        }
+        return { ok: false, reason: `연결 확인 필요 (HTTP ${res.status})` };
       } catch (e) {
-        if (e.status === 404 || /PGRST205|does not exist/i.test(e.message)) {
-          return { ok: false, reason: '테이블 미생성 (SQL Editor에서 테이블을 생성해 주세요)' };
-        }
-        if (e.status === 401 || e.status === 403 || /permission|JWT|apikey/i.test(e.message)) {
-          return { ok: false, reason: `권한/키 확인 필요 (HTTP ${e.status || ''}: ${e.message})` };
-        }
         return { ok: false, reason: `연결 확인 필요 (${e.message || '응답 없음'})` };
       }
     }
@@ -2568,6 +2628,29 @@
       });
     }
 
+    // Supabase 클라이언트는 한 번만 생성 (로그인 세션 · 실시간 연결을 함께 관리)
+    async function getSupabaseClient() {
+      if (supabaseClient) return supabaseClient;
+      const sdkOk = await ensureSupabaseSdkLoaded();
+      if (!sdkOk || !window.supabase || typeof window.supabase.createClient !== 'function') return null;
+      try {
+        supabaseClient = window.supabase.createClient(
+          normalizeSupabaseUrl(supabaseConfig.url),
+          (supabaseConfig.anonKey || '').trim(),
+          { auth: { persistSession: true, autoRefreshToken: true, storageKey: 'tripic-auth-v1' } }
+        );
+        supabaseClient.auth.onAuthStateChange((event, session) => {
+          authSession = session || null;
+          if (event === 'SIGNED_OUT' && getCurrentActorId()) {
+            handleSignedOutLocally('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+          }
+        });
+      } catch (e) {
+        supabaseClient = null;
+      }
+      return supabaseClient;
+    }
+
     function teardownSupabaseChannels() {
       if (!supabaseClient) return;
       [supabaseNotifChannel, supabaseTripsChannel, activeTripCollabChannel].forEach(ch => {
@@ -2586,48 +2669,260 @@
 
     async function initSupabaseClient() {
       teardownSupabaseChannels();
-      const baseUrl = normalizeSupabaseUrl(supabaseConfig.url);
-      const apiKey = (supabaseConfig.anonKey || '').trim();
 
       const health = await checkSupabaseRestHealth();
       supabaseConnState.restOk = health.ok;
       supabaseConnState.lastCheckedAt = new Date().toISOString();
       supabaseConnState.errorDetail = health.ok ? '' : health.reason;
 
-      const sdkOk = await ensureSupabaseSdkLoaded();
-      if (sdkOk && window.supabase && typeof window.supabase.createClient === 'function') {
+      const client = await getSupabaseClient();
+      supabaseConnState.realtimeOk = Boolean(client);
+
+      const loggedIn = Boolean(getCurrentActorId());
+      if (client && loggedIn) {
         try {
-          // 클라이언트는 한 번만 생성하고 재사용 (중복 생성 시 Multiple GoTrueClient 경고 발생)
-          if (!supabaseClient) {
-            supabaseClient = window.supabase.createClient(baseUrl, apiKey);
-          }
           subscribeToSupabaseRealtime();
-          supabaseConnState.realtimeOk = true;
         } catch (e) {
-          supabaseClient = null;
           supabaseConnState.realtimeOk = false;
         }
-      } else {
-        supabaseClient = null;
-        supabaseConnState.realtimeOk = false;
       }
 
-      if (health.ok) {
+      if (health.ok && loggedIn) {
         await pullSupabaseDataForCurrentAccount();
         ensureActiveTripCollabChannel(getActiveTrip());
       }
 
       clearInterval(pollSyncTimer);
-      pollSyncTimer = setInterval(() => {
-        if (supabaseConnState.restOk) {
-          pullSupabaseDataForCurrentAccount(true);
-        }
-      }, 5000);
+      if (loggedIn) {
+        pollSyncTimer = setInterval(() => {
+          if (supabaseConnState.restOk && getCurrentActorId()) {
+            pullSupabaseDataForCurrentAccount(true);
+          }
+        }, 5000);
+      }
 
       if (document.getElementById('tab-account')?.classList.contains('active')) {
         renderAccountTab();
       }
       return health.ok;
+    }
+
+    // 아이디 → 로그인용 내부 값 (실제 이메일 아님 · 메일 발송 없음)
+    async function toAuthEmail(loginId) {
+      const id = String(loginId || '').trim();
+      if (LOGIN_ID_RULE.test(id)) return `${id.toLowerCase()}@${AUTH_EMAIL_DOMAIN}`;
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(id));
+      const hex = Array.from(new Uint8Array(digest)).map(b => b.toString(16).padStart(2, '0')).join('');
+      return `u${hex.slice(0, 40)}@${AUTH_EMAIL_DOMAIN}`;
+    }
+
+    async function fetchMyProfile(uid) {
+      const rows = await sbRestFetch(`profiles?select=id,login_id,nickname,code,role&id=eq.${encodeURIComponent(uid)}&limit=1`);
+      return Array.isArray(rows) && rows[0] ? rows[0] : null;
+    }
+
+    function setAuthLocked(locked) {
+      document.body.classList.toggle('auth-locked', locked);
+      if (locked) {
+        teardownSupabaseChannels();
+        clearInterval(pollSyncTimer);
+        switchTab('account');
+      }
+    }
+
+    function isAuthLocked() {
+      return document.body.classList.contains('auth-locked');
+    }
+
+    // 로그인 성공 후 공통 처리: 프로필 불러오기 → 잠금 해제 → 동기화 → 비밀번호 변경 강제 / 게스트 여행 가져오기
+    async function applySignedInSession(session) {
+      authSession = session;
+      const profile = await fetchMyProfile(session.user.id);
+      if (!profile) throw new Error('회원 정보를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
+
+      loadScopedAccountData({
+        id: profile.id,
+        userId: profile.login_id,
+        nickname: profile.nickname,
+        code: profile.code,
+        role: profile.role
+      });
+      saveState();
+      setAuthLocked(false);
+      updateHeaderPill();
+      await initSupabaseClient();
+      switchTab('route');
+
+      const mustChange = Boolean(session.user && session.user.app_metadata && session.user.app_metadata.must_change_password);
+      if (mustChange) {
+        openChangePasswordModal(true);
+      } else {
+        maybeOfferGuestTripImport();
+      }
+    }
+
+    async function signInWithLoginId(loginId, password) {
+      const client = await getSupabaseClient();
+      if (!client) throw new Error('로그인 모듈을 불러오지 못했습니다. 네트워크를 확인해 주세요.');
+      const email = await toAuthEmail(loginId);
+
+      const { data, error } = await client.auth.signInWithPassword({ email, password });
+
+      if (error) {
+        if (/invalid login credentials/i.test(error.message || '')) throw new Error('아이디 또는 비밀번호가 일치하지 않습니다.');
+        if (/not confirmed/i.test(error.message || '')) throw new Error('Supabase에서 이메일 인증(Confirm email)을 꺼 주세요.');
+        throw new Error(error.message);
+      }
+      return data.session;
+    }
+
+    async function signUpWithLoginId(loginId, password, nickname) {
+      if (!LOGIN_ID_RULE.test(loginId)) {
+        const e = new Error('아이디는 영문 또는 숫자 4~15자로 입력해 주세요.');
+        e.field = 'id';
+        throw e;
+      }
+      if (password.length < 6) {
+        const e = new Error('비밀번호는 6자 이상 입력해 주세요.');
+        e.field = 'pw';
+        throw e;
+      }
+      if (await sbRpc('is_login_id_taken', { p_login_id: loginId })) {
+        const e = new Error('이미 사용 중인 아이디입니다.');
+        e.field = 'id';
+        throw e;
+      }
+      if (await sbRpc('is_nickname_taken', { p_nickname: nickname })) {
+        const e = new Error('이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
+        e.field = 'nickname';
+        throw e;
+      }
+
+      const client = await getSupabaseClient();
+      if (!client) throw new Error('로그인 모듈을 불러오지 못했습니다. 네트워크를 확인해 주세요.');
+      const email = await toAuthEmail(loginId);
+      const { data, error } = await client.auth.signUp({
+        email,
+        password,
+        options: { data: { login_id: loginId, nickname } }
+      });
+      if (error) {
+        if (/already registered|already exists/i.test(error.message || '')) throw new Error('이미 사용 중인 아이디입니다.');
+        if (/database error/i.test(error.message || '')) throw new Error('가입 정보를 저장하지 못했습니다. 아이디와 닉네임을 다시 확인해 주세요.');
+        throw new Error(error.message);
+      }
+      if (!data.session) {
+        throw new Error('가입은 완료되었지만 자동 로그인되지 않았습니다. Supabase에서 이메일 인증(Confirm email)을 꺼 주세요.');
+      }
+      return data.session;
+    }
+
+    async function restoreSession() {
+      const client = await getSupabaseClient();
+      if (!client) return false;
+      try {
+        const { data } = await client.auth.getSession();
+        if (data && data.session) {
+          await applySignedInSession(data.session);
+          return true;
+        }
+      } catch (e) {
+        try {
+          await client.auth.signOut();
+        } catch (err) {}
+      }
+      return false;
+    }
+
+    // 로그아웃 · 세션 만료 · 탈퇴 후 공통 처리 (로그인 화면으로)
+    function handleSignedOutLocally(toastMsg) {
+      teardownSupabaseChannels();
+      clearInterval(pollSyncTimer);
+      authSession = null;
+      loadScopedAccountData(null);
+      kakaoMapState.mapInstance = null;
+      kakaoMapState.mapContainerEl = null;
+      authMode = 'login';
+      closeModal(true);
+      setAuthLocked(true);
+      updateHeaderPill();
+      updateBellBadge();
+      if (toastMsg) showToast(toastMsg);
+    }
+
+    // 기기에 남아 있는 게스트 시절 여행을 내 계정으로 가져오기
+    function getLegacyGuestTrips() {
+      try {
+        const raw = localStorage.getItem(LEGACY_GUEST_STATE_KEY);
+        const parsed = raw ? JSON.parse(raw) : null;
+        return Array.isArray(parsed && parsed.trips) ? parsed.trips.filter(t => t && t.days) : [];
+      } catch (e) {
+        return [];
+      }
+    }
+
+    function maybeOfferGuestTripImport() {
+      const guestTrips = getLegacyGuestTrips();
+      if (!guestTrips.length) return;
+      openModal(`
+        <div class="modal-title">게스트로 만든 여행이 있어요</div>
+        <p style="font-size:13.5px;color:var(--muted);line-height:1.55;margin-bottom:10px;">
+          이 기기에 로그인 없이 만든 여행 <strong>${guestTrips.length}개</strong>가 남아 있습니다.
+          내 계정으로 가져오면 클라우드에 저장되고 동행자 초대도 할 수 있어요.
+        </p>
+        <div style="background:var(--bg);border:1px solid var(--border);border-radius:12px;padding:10px 12px;margin-bottom:6px;font-size:12.5px;color:var(--text);line-height:1.6;">
+          ${guestTrips.slice(0, 5).map(t => `• ${escapeHtml(t.title || '제목 없는 여행')}`).join('<br/>')}
+          ${guestTrips.length > 5 ? `<br/>외 ${guestTrips.length - 5}개` : ''}
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="discardGuestTrips()">버리기</button>
+          <button type="button" class="btn btn-primary" onclick="importGuestTrips()">내 계정으로 가져오기</button>
+        </div>
+        <button type="button" class="btn btn-sage btn-sm" style="width:100%;margin-top:8px;" onclick="closeModal()">나중에</button>
+      `);
+    }
+
+    async function importGuestTrips() {
+      const guestTrips = getLegacyGuestTrips();
+      const me = getCurrentActorId();
+      const label = getCurrentActorLabel();
+      if (!me || !guestTrips.length) {
+        closeModal();
+        return;
+      }
+      closeModal();
+      showToast('게스트 여행을 내 계정으로 가져오는 중...');
+      let imported = 0;
+      for (let i = 0; i < guestTrips.length; i++) {
+        const src = guestTrips[i];
+        const trip = {
+          ...src,
+          id: `trip_${Date.now()}_${i}`,
+          ownerId: me,
+          memberIds: [me],
+          members: [label],
+          lastEditor: label,
+          serverSynced: false
+        };
+        state.trips.unshift(trip);
+        await commitTripEdit(trip);
+        imported++;
+      }
+      try {
+        localStorage.removeItem(LEGACY_GUEST_STATE_KEY);
+      } catch (e) {}
+      if (!state.activeTripId && state.trips[0]) state.activeTripId = state.trips[0].id;
+      saveState();
+      renderActiveTab();
+      showToast(`게스트 여행 ${imported}개를 내 계정으로 가져왔습니다.`);
+    }
+
+    function discardGuestTrips() {
+      try {
+        localStorage.removeItem(LEGACY_GUEST_STATE_KEY);
+      } catch (e) {}
+      closeModal();
+      showToast('게스트 여행 기록을 삭제했습니다.');
     }
 
     function isSupabaseReady() {
@@ -2650,42 +2945,43 @@
         members: Array.isArray(row.members) ? row.members : [],
         days: row.days && typeof row.days === 'object' ? row.days : {},
         lastEditor: row.last_editor || '',
-        updatedAt: row.updated_at || new Date().toISOString()
+        updatedAt: row.updated_at || new Date().toISOString(),
+        serverSynced: true
       });
+    }
+
+    function toNotificationEntry(row) {
+      const senderName = row.from_name || '동행자';
+      const tripSnap = row.trip_snapshot || null;
+      return {
+        id: row.id,
+        type: 'invite',
+        title: `${senderName}님의 여행 동행 초대`,
+        message: `'${row.trip_title || (tripSnap && tripSnap.title) || '여행'}' 일정에 초대했습니다.`,
+        senderId: row.from_user_id || '',
+        senderName,
+        tripPayload: tripSnap,
+        tripId: row.trip_id || (tripSnap && tripSnap.id) || '',
+        status: row.status || 'pending',
+        read: Boolean(row.is_read),
+        createdAt: row.created_at || new Date().toISOString()
+      };
     }
 
     function subscribeToSupabaseRealtime() {
       if (!supabaseClient) return;
       const actorId = getCurrentActorId();
-      const myCode = getMyCode();
-      if (!actorId && !myCode) return;
+      if (!actorId) return;
 
       supabaseNotifChannel = supabaseClient
-        .channel(`tripic-notifs-${actorId}-${myCode}`)
+        .channel(`tripic-notifs-${actorId}`)
         .on(
           'postgres_changes',
           { event: 'INSERT', schema: 'public', table: 'tripic_notifications' },
           payload => {
             const row = payload.new;
-            if (!row) return;
-            const targetCode = row.to_code;
-            const matchesUser = (row.to_user_id && row.to_user_id === actorId) || (targetCode && targetCode === myCode);
-            if (!matchesUser) return;
-
-            const senderName = row.from_name || '동행자';
-            const tripSnap = row.trip_snapshot || null;
-            ingestIncomingNotification({
-              id: row.id,
-              type: 'invite',
-              title: `${senderName}님의 여행 동행 초대`,
-              message: `'${row.trip_title || (tripSnap && tripSnap.title) || '여행'}' 일정에 초대했습니다.`,
-              senderId: row.from_user_id || '',
-              senderName,
-              tripPayload: tripSnap,
-              status: row.status || 'pending',
-              read: Boolean(row.is_read),
-              createdAt: row.created_at || new Date().toISOString()
-            }, true);
+            if (!row || row.to_user_id !== actorId) return;
+            ingestIncomingNotification(toNotificationEntry(row), true);
           }
         )
         .subscribe();
@@ -2714,30 +3010,46 @@
             const memberIds = Array.isArray(row.member_ids) ? row.member_ids : [];
             const isAuthorized = row.owner_id === actorId || memberIds.includes(actorId);
             if (!isAuthorized) return;
-
-            const incomingTrip = mapSupabaseTripRow(row);
-            const existingIdx = state.trips.findIndex(t => t.id === incomingTrip.id);
-            if (existingIdx !== -1) {
-              const localTrip = state.trips[existingIdx];
-              if (localTrip.updatedAt && incomingTrip.updatedAt && incomingTrip.updatedAt <= localTrip.updatedAt) {
-                return;
-              }
-              state.trips[existingIdx] = incomingTrip;
-              saveState();
-              if (state.activeTripId === incomingTrip.id) {
-                renderActiveTab();
-              }
-              if (incomingTrip.lastEditor && incomingTrip.lastEditor !== getCurrentActorLabel()) {
-                showToast(`${incomingTrip.lastEditor}님이 일정을 업데이트했습니다.`);
-              }
-            } else {
-              state.trips.unshift(incomingTrip);
-              saveState();
-              renderActiveTab();
-            }
+            applyServerTrip(mapSupabaseTripRow(row), true);
           }
         )
         .subscribe();
+    }
+
+    // 서버에서 받은 여행을 로컬에 반영 (더 최신일 때만)
+    function applyServerTrip(incomingTrip, notify) {
+      const existingIdx = state.trips.findIndex(t => t.id === incomingTrip.id);
+      if (existingIdx !== -1) {
+        const localTrip = state.trips[existingIdx];
+        if (localTrip.updatedAt && incomingTrip.updatedAt &&
+            new Date(incomingTrip.updatedAt).getTime() <= new Date(localTrip.updatedAt).getTime()) {
+          localTrip.serverSynced = true;
+          return false;
+        }
+        state.trips[existingIdx] = incomingTrip;
+        saveState();
+        if (state.activeTripId === incomingTrip.id) {
+          renderActiveTab();
+        }
+        if (notify && incomingTrip.lastEditor && incomingTrip.lastEditor !== getCurrentActorLabel()) {
+          showToast(`${incomingTrip.lastEditor}님이 일정을 업데이트했습니다.`);
+        }
+      } else {
+        state.trips.unshift(incomingTrip);
+        saveState();
+        renderActiveTab();
+      }
+      return true;
+    }
+
+    // 동행자의 수정 신호를 받으면 DB에서 최신 일정을 다시 읽음 (DB 보안 규칙을 거친 데이터만 반영)
+    async function refetchTripFromServer(tripId, notify) {
+      try {
+        const rows = await sbRestFetch(`tripic_trips?select=*&id=eq.${encodeURIComponent(tripId)}&limit=1`);
+        if (Array.isArray(rows) && rows[0]) {
+          applyServerTrip(mapSupabaseTripRow(rows[0]), notify);
+        }
+      } catch (e) {}
     }
 
     function ensureActiveTripCollabChannel(trip) {
@@ -2790,21 +3102,7 @@
         })
         .on('broadcast', { event: 'trip_patch' }, ({ payload }) => {
           if (!payload || payload.tripId !== trip.id || payload.editorId === actorId) return;
-          const targetTrip = state.trips.find(t => t.id === trip.id);
-          if (!targetTrip) return;
-
-          if (payload.days) targetTrip.days = payload.days;
-          if (payload.title) targetTrip.title = payload.title;
-          if (Array.isArray(payload.members)) targetTrip.members = payload.members;
-          if (Array.isArray(payload.memberIds)) targetTrip.memberIds = payload.memberIds;
-          targetTrip.lastEditor = payload.editorLabel || '동행자';
-          targetTrip.updatedAt = payload.updatedAt || new Date().toISOString();
-
-          saveState();
-          if (state.activeTripId === trip.id) {
-            renderActiveTab();
-          }
-          showToast(`${targetTrip.lastEditor}님이 일정을 업데이트했습니다.`);
+          refetchTripFromServer(trip.id, true);
         })
         .subscribe(async status => {
           if (status === 'SUBSCRIBED') {
@@ -2833,57 +3131,64 @@
 
     async function pullSupabaseDataForCurrentAccount(isBackground = false) {
       const actorId = getCurrentActorId();
-      const myCode = getMyCode();
       if (!actorId) return;
 
       try {
+        // 보안 규칙(RLS)이 내가 볼 수 있는 여행만 돌려줌 (방장·동행자)
         const encodedFilter = encodeURIComponent(`(owner_id.eq.${actorId},member_ids.cs.${JSON.stringify([actorId])})`);
         const tripRows = await sbRestFetch(`tripic_trips?select=*&or=${encodedFilter}&order=updated_at.desc`);
+        if (getCurrentActorId() !== actorId) return;
         let hasTripChanges = false;
 
         if (Array.isArray(tripRows)) {
+          const serverIds = new Set();
           tripRows.forEach(row => {
+            serverIds.add(row.id);
             const mapped = mapSupabaseTripRow(row);
             const idx = state.trips.findIndex(t => t.id === mapped.id);
             if (idx === -1) {
               state.trips.unshift(mapped);
               hasTripChanges = true;
-            } else if (!state.trips[idx].updatedAt || mapped.updatedAt > state.trips[idx].updatedAt) {
-              state.trips[idx] = mapped;
-              hasTripChanges = true;
+            } else {
+              const local = state.trips[idx];
+              const serverNewer = !local.updatedAt ||
+                new Date(mapped.updatedAt).getTime() > new Date(local.updatedAt).getTime();
+              if (serverNewer) {
+                state.trips[idx] = mapped;
+                hasTripChanges = true;
+              } else {
+                local.serverSynced = true;
+              }
             }
           });
+
+          // 서버에서 사라진 여행(삭제됨 · 나간 여행)은 로컬에서도 제거
+          const before = state.trips.length;
+          state.trips = state.trips.filter(t => !t.serverSynced || serverIds.has(t.id) || t.demo);
+          if (state.trips.length !== before) {
+            hasTripChanges = true;
+            if (state.activeTripId && !state.trips.some(t => t.id === state.activeTripId)) {
+              state.activeTripId = state.trips[0] ? state.trips[0].id : null;
+            }
+          }
+
           if (!state.activeTripId && state.trips.length > 0) {
             state.activeTripId = state.trips[0].id;
             hasTripChanges = true;
           }
         }
 
-        const notifFilter = encodeURIComponent(`(to_user_id.eq.${actorId},to_code.eq.${myCode})`);
-        const notifs = await sbRestFetch(`tripic_notifications?select=*&or=${notifFilter}&order=created_at.desc&limit=25`);
-
+        const notifs = await sbRestFetch(`tripic_notifications?select=*&to_user_id=eq.${encodeURIComponent(actorId)}&order=created_at.desc&limit=25`);
         if (Array.isArray(notifs)) {
           notifs.forEach(row => {
-            const senderName = row.from_name || '동행자';
-            const tripSnap = row.trip_snapshot || null;
-            ingestIncomingNotification({
-              id: row.id,
-              type: 'invite',
-              title: `${senderName}님의 여행 동행 초대`,
-              message: `'${row.trip_title || (tripSnap && tripSnap.title) || '여행'}' 일정에 초대했습니다.`,
-              senderId: row.from_user_id || '',
-              senderName,
-              tripPayload: tripSnap,
-              status: row.status || 'pending',
-              read: Boolean(row.is_read),
-              createdAt: row.created_at || new Date().toISOString()
-            }, isBackground && !row.is_read && row.status === 'pending');
+            ingestIncomingNotification(toNotificationEntry(row), isBackground && !row.is_read && row.status === 'pending');
           });
         }
 
+        // 아직 서버에 올라가지 않은 내 일정만 업로드
         if (!isBackground) {
           for (const localTrip of state.trips) {
-            if (canEditTrip(localTrip)) {
+            if (!localTrip.serverSynced && !localTrip.demo && canEditTrip(localTrip)) {
               await syncTripToSupabase(localTrip);
             }
           }
@@ -2896,14 +3201,38 @@
           renderActiveTab();
         }
       } catch (e) {
+        if (e && e.status === 401) {
+          handleSignedOutLocally('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+          return;
+        }
         if (!isBackground) {
           supabaseConnState.errorDetail = e.message || '동기화 조회 오류';
         }
       }
     }
 
-    async function syncTripToSupabase(trip) {
-      if (!trip) return;
+    // 일정 내용만 저장 (방장·동행자 목록은 DB 함수로만 변경)
+    function buildTripContentPayload(trip, includeMembers) {
+      const body = {
+        title: trip.title,
+        city: trip.city,
+        city_lat: typeof trip.cityLat === 'number' ? trip.cityLat : null,
+        city_lon: typeof trip.cityLon === 'number' ? trip.cityLon : null,
+        start_date: trip.start,
+        end_date: trip.end,
+        people: trip.people,
+        mode: trip.mode,
+        days: trip.days,
+        last_editor: trip.lastEditor || getCurrentActorLabel(),
+        updated_at: trip.updatedAt || new Date().toISOString()
+      };
+      if (includeMembers) body.members = trip.members;
+      return body;
+    }
+
+    async function syncTripToSupabase(trip, opts = {}) {
+      const me = getCurrentActorId();
+      if (!trip || !me || trip.demo) return false;
       normalizeTripOwnership(trip);
       if (typeof trip.cityLat !== 'number' || typeof trip.cityLon !== 'number') {
         const resolvedCity = await resolveCityCoordinates(trip.city);
@@ -2913,40 +3242,57 @@
         }
       }
       try {
-        await sbRestFetch('tripic_trips?on_conflict=id', {
-          method: 'POST',
-          headers: { 'Prefer': 'resolution=merge-duplicates,return=minimal' },
-          body: {
-            id: trip.id,
-            owner_id: trip.ownerId,
-            member_ids: trip.memberIds,
-            members: trip.members,
-            title: trip.title,
-            city: trip.city,
-            city_lat: typeof trip.cityLat === 'number' ? trip.cityLat : null,
-            city_lon: typeof trip.cityLon === 'number' ? trip.cityLon : null,
-            start_date: trip.start,
-            end_date: trip.end,
-            people: trip.people,
-            mode: trip.mode,
-            days: trip.days,
-            last_editor: trip.lastEditor || getCurrentActorLabel(),
-            updated_at: trip.updatedAt || new Date().toISOString()
-          }
+        // 1) 이미 서버에 있는 여행이면 내용만 수정
+        const updated = await sbRestFetch(`tripic_trips?id=eq.${encodeURIComponent(trip.id)}&select=id`, {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=representation' },
+          body: buildTripContentPayload(trip, opts.includeMembers)
         });
-        supabaseConnState.restOk = true;
-        supabaseConnState.errorDetail = '';
-      } catch (e) {}
+        if (Array.isArray(updated) && updated.length > 0) {
+          trip.serverSynced = true;
+          supabaseConnState.restOk = true;
+          supabaseConnState.errorDetail = '';
+          return true;
+        }
+
+        // 2) 서버에 없고 내가 방장이면 새로 생성
+        if (trip.ownerId === me) {
+          await sbRestFetch('tripic_trips', {
+            method: 'POST',
+            headers: { 'Prefer': 'return=minimal' },
+            body: {
+              id: trip.id,
+              owner_id: me,
+              member_ids: [me],
+              members: Array.isArray(trip.members) && trip.members.length ? trip.members : [getCurrentActorLabel()],
+              ...buildTripContentPayload(trip, false)
+            }
+          });
+          trip.memberIds = [me];
+          trip.serverSynced = true;
+          supabaseConnState.restOk = true;
+          supabaseConnState.errorDetail = '';
+          return true;
+        }
+      } catch (e) {
+        if (e && e.status === 401) {
+          handleSignedOutLocally('로그인이 만료되었습니다. 다시 로그인해 주세요.');
+        }
+      }
+      return false;
     }
 
-    async function commitTripEdit(trip) {
+    async function commitTripEdit(trip, opts = {}) {
       if (!trip) return;
       normalizeTripOwnership(trip);
       trip.updatedAt = new Date().toISOString();
       trip.lastEditor = getCurrentActorLabel();
       saveState();
 
-      if (activeTripCollabChannel && activeCollabTripId === trip.id) {
+      const saved = await syncTripToSupabase(trip, opts);
+
+      // 저장 완료 후 동행자에게 '수정됨' 신호만 전송 (받는 쪽은 DB에서 다시 읽음)
+      if (saved && activeTripCollabChannel && activeCollabTripId === trip.id) {
         try {
           activeTripCollabChannel.send({
             type: 'broadcast',
@@ -2955,17 +3301,11 @@
               tripId: trip.id,
               editorId: getCurrentActorId(),
               editorLabel: trip.lastEditor,
-              title: trip.title,
-              days: trip.days,
-              members: trip.members,
-              memberIds: trip.memberIds,
               updatedAt: trip.updatedAt
             }
           });
         } catch (e) {}
       }
-
-      await syncTripToSupabase(trip);
     }
 
     /* Notification Center & Invite Popups */
@@ -3026,6 +3366,8 @@
         senderName: notif.senderName || '',
         senderCode: notif.senderCode || '',
         tripPayload: notif.tripPayload || null,
+        tripId: notif.tripId || '',
+        demo: Boolean(notif.demo),
         status: notif.status || 'done',
         read: Boolean(notif.read),
         createdAt: notif.createdAt || new Date().toISOString()
@@ -3165,55 +3507,64 @@
       const notif = (state.notifications || []).find(n => n.id === notifId);
       if (!notif) return;
 
-      notif.read = true;
-      notif.status = accept ? 'accepted' : 'declined';
-
-      try {
-        await sbRestFetch(`tripic_notifications?id=eq.${encodeURIComponent(notifId)}`, {
-          method: 'PATCH',
-          headers: { 'Prefer': 'return=minimal' },
-          body: { is_read: true, status: notif.status }
-        });
-      } catch (e) {}
-
-      if (accept) {
-        const me = getCurrentActorLabel();
-        const myId = getCurrentActorId();
-        const payload = notif.tripPayload;
-        let targetTrip = payload && payload.id
-          ? state.trips.find(t => t.id === payload.id)
-          : null;
-
-        if (targetTrip) {
-          normalizeTripOwnership(targetTrip);
-          if (!targetTrip.memberIds.includes(myId)) targetTrip.memberIds.push(myId);
-          if (!targetTrip.members.includes(me)) targetTrip.members.push(me);
-        } else if (payload && payload.days) {
-          const baseTrip = {
-            ...payload,
-            id: payload.id || ('trip_joined_' + Date.now()),
-            ownerId: payload.ownerId || notif.senderId || '',
-            memberIds: Array.from(new Set([...(payload.memberIds || []), payload.ownerId || notif.senderId || '', myId].filter(Boolean))),
-            members: Array.from(new Set([...(payload.members || []), notif.senderName || '동행자', me].filter(Boolean)))
-          };
-          targetTrip = normalizeTripOwnership(baseTrip);
-          state.trips.unshift(targetTrip);
-        }
-
-        if (!targetTrip) {
+      // 알림 센터의 '초대 알림 테스트'용 데모 초대 (서버와 무관, 이 기기에서만 표시)
+      if (notif.demo) {
+        notif.read = true;
+        notif.status = accept ? 'accepted' : 'declined';
+        if (accept && notif.tripPayload) {
+          const me = getCurrentActorId();
+          const demoTrip = normalizeTripOwnership({
+            ...notif.tripPayload,
+            memberIds: Array.from(new Set([...(notif.tripPayload.memberIds || []), me])),
+            members: Array.from(new Set([...(notif.tripPayload.members || []), getCurrentActorLabel()])),
+            demo: true
+          });
+          if (!state.trips.some(t => t.id === demoTrip.id)) state.trips.unshift(demoTrip);
+          state.activeTripId = demoTrip.id;
+          state.activeDay = 1;
           saveState();
           closeModal();
-          showToast('초대된 여행 정보를 불러올 수 없습니다.');
+          switchTab('route');
+          showToast('테스트 초대를 수락했습니다. (이 기기에서만 보이는 데모 일정)');
+        } else {
+          saveState();
+          closeModal();
+          showToast('초대를 거절했습니다.');
+        }
+        return;
+      }
+
+      if (accept) {
+        let tripId = null;
+        try {
+          tripId = await sbRpc('accept_invite', { p_notif_id: notifId });
+        } catch (e) {
+          closeModal();
+          showToast(friendlyDbError(e));
           return;
         }
-
-        state.activeTripId = targetTrip.id;
-        state.activeDay = 1;
-        await commitTripEdit(targetTrip);
+        notif.read = true;
+        notif.status = 'accepted';
+        await refetchTripFromServer(tripId, false);
+        if (state.trips.some(t => t.id === tripId)) {
+          state.activeTripId = tripId;
+          state.activeDay = 1;
+        }
+        saveState();
         closeModal();
         switchTab('route');
+        ensureActiveTripCollabChannel(getActiveTrip());
         showToast('초대를 수락하여 내 일정에 합류했습니다. 이제 함께 편집할 수 있습니다.');
       } else {
+        notif.read = true;
+        notif.status = 'declined';
+        try {
+          await sbRestFetch(`tripic_notifications?id=eq.${encodeURIComponent(notifId)}`, {
+            method: 'PATCH',
+            headers: { 'Prefer': 'return=minimal' },
+            body: { is_read: true, status: 'declined' }
+          });
+        } catch (e) {}
         saveState();
         closeModal();
         showToast('초대를 거절했습니다.');
@@ -3244,6 +3595,7 @@
     }
 
     function switchTab(tab) {
+      if (isAuthLocked() && tab !== 'account') tab = 'account';
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
       const targetPanel = document.getElementById('tab-' + tab);
@@ -5323,7 +5675,7 @@
     }
 
     function getMyCode() {
-      return state.currentUser ? state.currentUser.code : state.guestCode;
+      return state.currentUser ? state.currentUser.code : '';
     }
 
     function openInviteModal() {
@@ -5363,66 +5715,52 @@
 
       const trip = getActiveTrip();
       if (!ensureCanEdit(trip)) return;
-      const senderId = getCurrentActorId();
-      const senderName = getCurrentActorLabel();
-      let found = state.users.find(u => u.code === code);
-
-      if (!found) {
-        try {
-          const rows = await sbRestFetch(`tripic_users?select=user_id,nickname,code&code=eq.${encodeURIComponent(code)}&limit=1`);
-          if (Array.isArray(rows) && rows[0]) {
-            found = { userId: rows[0].user_id, nickname: rows[0].nickname, code: rows[0].code };
-          }
-        } catch (e) {}
+      if (trip.demo) {
+        showToast('테스트용 데모 일정에는 초대할 수 없습니다.');
+        return;
       }
 
-      const label = found ? `${found.nickname}(${code})` : `동행자(${code})`;
-      const targetUserId = found ? found.userId : null;
+      let found = null;
+      try {
+        const rows = await sbRpc('find_user_by_code', { p_code: code });
+        found = Array.isArray(rows) && rows[0] ? rows[0] : null;
+      } catch (e) {}
+      if (!found) {
+        showToast('해당 코드의 회원을 찾을 수 없습니다. (아직 새 버전으로 로그인하지 않은 회원일 수 있어요)');
+        return;
+      }
+      if (Array.isArray(trip.memberIds) && trip.memberIds.includes(found.user_id)) {
+        showToast(`${found.nickname}님은 이미 이 여행의 동행자입니다.`);
+        return;
+      }
 
-      await syncTripToSupabase(trip);
+      const label = `${found.nickname}(${found.code})`;
+      const synced = await syncTripToSupabase(trip);
+      if (!synced) {
+        showToast('여행을 먼저 저장하지 못했습니다. 연결 상태를 확인해 주세요.');
+        return;
+      }
 
-      let sentRemote = false;
       try {
         await sbRestFetch('tripic_notifications', {
           method: 'POST',
           headers: { 'Prefer': 'return=minimal' },
           body: {
             id: 'notif_' + Date.now() + '_' + code,
-            to_user_id: targetUserId,
+            to_user_id: found.user_id,
             to_code: code,
-            from_user_id: senderId,
-            from_name: senderName,
+            from_user_id: getCurrentActorId(),
+            from_name: getCurrentActorLabel(),
             trip_id: trip.id,
             trip_title: trip.title,
-            trip_snapshot: trip,
+            trip_snapshot: { id: trip.id, title: trip.title, city: trip.city, start: trip.start, end: trip.end },
             status: 'pending',
             is_read: false
           }
         });
-        sentRemote = true;
-      } catch (e) {}
-
-      if (!sentRemote && found && found.userId) {
-        try {
-          const targetKey = getScopedStateKey(found.userId);
-          const rawTarget = localStorage.getItem(targetKey);
-          const targetData = rawTarget ? JSON.parse(rawTarget) : { trips: [], notifications: [] };
-          if (!Array.isArray(targetData.notifications)) targetData.notifications = [];
-          targetData.notifications.unshift({
-            id: 'notif_local_' + Date.now() + '_' + code,
-            type: 'invite',
-            title: `${senderName}님의 여행 동행 초대`,
-            message: `'${trip.title}' (${trip.city}) 일정에 함께 참여해 보세요.`,
-            senderId,
-            senderName,
-            senderCode: getMyCode(),
-            tripPayload: trip,
-            status: 'pending',
-            read: false,
-            createdAt: new Date().toISOString()
-          });
-          localStorage.setItem(targetKey, JSON.stringify(targetData));
-        } catch (e) {}
+      } catch (e) {
+        showToast(`초대를 보내지 못했습니다: ${friendlyDbError(e)}`);
+        return;
       }
 
       ingestIncomingNotification({
@@ -5464,35 +5802,33 @@
         showToast('4자리 코드를 정확히 입력해 주세요.');
         return;
       }
+      if (code === getMyCode()) {
+        showToast('본인의 초대 코드는 입력할 수 없습니다.');
+        return;
+      }
 
-      const myId = getCurrentActorId();
-      const me = getCurrentActorLabel();
-
+      let result = null;
       try {
-        const hostRows = await sbRestFetch(`tripic_users?select=user_id,nickname,code&code=eq.${encodeURIComponent(code)}&limit=1`);
-        const hostUser = Array.isArray(hostRows) && hostRows[0] ? hostRows[0] : null;
+        result = await sbRpc('join_trip_by_code', { p_code: code });
+      } catch (e) {
+        showToast(friendlyDbError(e));
+        return;
+      }
+      if (!result || !result.ok) {
+        showToast((result && result.message) || '해당 초대 코드로 공유된 일정을 찾을 수 없습니다.');
+        return;
+      }
 
-        if (hostUser) {
-          const hostTrips = await sbRestFetch(`tripic_trips?select=*&owner_id=eq.${encodeURIComponent(hostUser.user_id)}&order=updated_at.desc&limit=1`);
-          if (Array.isArray(hostTrips) && hostTrips[0]) {
-            const mapped = mapSupabaseTripRow(hostTrips[0]);
-            if (!mapped.memberIds.includes(myId)) mapped.memberIds.push(myId);
-            if (!mapped.members.includes(me)) mapped.members.push(me);
-            const idx = state.trips.findIndex(t => t.id === mapped.id);
-            if (idx === -1) state.trips.unshift(mapped);
-            else state.trips[idx] = mapped;
-            state.activeTripId = mapped.id;
-            state.activeDay = 1;
-            await commitTripEdit(mapped);
-            closeModal();
-            switchTab('route');
-            showToast('동행 일정에 합류했습니다. 실시간 동시 편집이 활성화됩니다.');
-            return;
-          }
-        }
-      } catch (e) {}
-
-      showToast('해당 초대 코드로 공유된 일정을 찾을 수 없습니다.');
+      await refetchTripFromServer(result.trip_id, false);
+      if (state.trips.some(t => t.id === result.trip_id)) {
+        state.activeTripId = result.trip_id;
+        state.activeDay = 1;
+      }
+      saveState();
+      closeModal();
+      switchTab('route');
+      ensureActiveTripCollabChannel(getActiveTrip());
+      showToast('동행 일정에 합류했습니다. 실시간 동시 편집이 활성화됩니다.');
     }
 
     function openRenameModal(id) {
@@ -5525,37 +5861,51 @@
     function confirmDeleteTrip(id) {
       const trip = state.trips.find(t => t.id === id);
       if (!trip) return;
-      const editable = canEditTrip(trip);
+      const owner = isTripOwner(trip) || trip.demo;
       openModal(`
-        <div class="modal-title">${editable ? '여행 일정 삭제' : '내 목록에서 제거'}</div>
+        <div class="modal-title">${owner ? '여행 일정 삭제' : '여행에서 나가기'}</div>
         <p style="font-size:14px;color:var(--muted);line-height:1.5;">
-          <strong>${escapeHtml(trip.title)}</strong> 일정을 ${editable ? '완전히 삭제할까요?' : '내 목록에서 제거할까요?'}
+          <strong>${escapeHtml(trip.title)}</strong> ${owner
+            ? '일정을 완전히 삭제할까요? 동행자의 목록에서도 함께 사라집니다.'
+            : '여행에서 나갈까요? 다시 합류하려면 초대를 받아야 합니다.'}
         </p>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
-          <button type="button" class="btn btn-danger" onclick="deleteTrip('${id}')">${editable ? '삭제하기' : '제거하기'}</button>
+          <button type="button" class="btn btn-danger" onclick="deleteTrip('${id}')">${owner ? '삭제하기' : '나가기'}</button>
         </div>
       `);
     }
 
     async function deleteTrip(id) {
       const target = state.trips.find(t => t.id === id);
+      if (!target) return;
+      const owner = isTripOwner(target);
+
+      if (!target.demo && target.serverSynced !== false) {
+        try {
+          if (owner) {
+            await sbRestFetch(`tripic_trips?id=eq.${encodeURIComponent(id)}`, {
+              method: 'DELETE',
+              headers: { 'Prefer': 'return=minimal' }
+            });
+          } else {
+            await sbRpc('leave_trip', { p_trip_id: id });
+          }
+        } catch (e) {
+          closeModal();
+          showToast(`처리하지 못했습니다: ${friendlyDbError(e)}`);
+          return;
+        }
+      }
+
       state.trips = state.trips.filter(t => t.id !== id);
       if (state.activeTripId === id) {
         state.activeTripId = state.trips[0] ? state.trips[0].id : null;
       }
       saveState();
-      if (target && canEditTrip(target)) {
-        try {
-          await sbRestFetch(`tripic_trips?id=eq.${encodeURIComponent(id)}`, {
-            method: 'DELETE',
-            headers: { 'Prefer': 'return=minimal' }
-          });
-        } catch (e) {}
-      }
       closeModal();
       renderActiveTab();
-      showToast('일정이 삭제되었습니다.');
+      showToast(owner || target.demo ? '일정이 삭제되었습니다.' : '여행에서 나왔습니다.');
     }
 
     function classifyTripByToday(trip, todayIso) {
@@ -5613,7 +5963,7 @@
                 <div style="display:flex;gap:7px;">
                   <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="selectTrip('${t.id}'); switchTab('route')">일정 열기</button>
                   ${editable ? `<button type="button" class="btn btn-sage btn-sm" onclick="openRenameModal('${t.id}')">이름 변경</button>` : ''}
-                  <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteTrip('${t.id}')">${editable ? '삭제' : '목록 제거'}</button>
+                  <button type="button" class="btn btn-danger btn-sm" onclick="confirmDeleteTrip('${t.id}')">${isTripOwner(t) || t.demo ? '삭제' : '나가기'}</button>
                 </div>
               </div>
             `;
@@ -5700,7 +6050,7 @@
           <div class="card">
             <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px;">
               <div style="width:48px;height:48px;border-radius:16px;background:var(--sage);color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">
-                ${escapeHtml(u.nickname[0])}
+                ${escapeHtml((u.nickname || '?')[0])}
               </div>
               <div style="flex:1;min-width:0;">
                 <div style="font-size:18px;font-weight:800;">${escapeHtml(u.nickname)}</div>
@@ -5711,13 +6061,14 @@
 
             <div class="code-box">
               <div style="font-size:12px;font-weight:700;color:var(--green);">내 전용 4자리 동행 초대 코드</div>
-              <div class="code-val">${u.code}</div>
+              <div class="code-val">${escapeHtml(u.code)}</div>
               <div style="display:flex;gap:8px;justify-content:center;margin-top:6px;">
-                <button type="button" class="btn btn-primary btn-sm" onclick="copyText('${u.code}')">코드 복사하기</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="copyText('${escapeHtml(u.code)}')">코드 복사하기</button>
               </div>
             </div>
 
             <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">
+              <button type="button" class="btn btn-sage" onclick="openChangePasswordModal(false)">비밀번호 변경</button>
               <button type="button" class="btn btn-outline" onclick="confirmLogout()">로그아웃</button>
               <button type="button" class="btn btn-danger" onclick="confirmDeleteAccount()">계정 탈퇴</button>
             </div>
@@ -5727,7 +6078,12 @@
         return;
       }
 
+      // 로그인 전: 로그인 / 회원가입만 표시 (게스트 이용 불가)
       el.innerHTML = `
+        <div class="auth-hero">
+          <div class="auth-hero-title">트립픽에 오신 걸 환영해요</div>
+          <div class="auth-hero-desc">로그인하면 내 여행 일정을 만들고 동행자와 함께 편집할 수 있어요.</div>
+        </div>
         <div class="card">
           <div class="mode-switch">
             <button type="button" class="mode-btn ${authMode === 'login' ? 'active' : ''}" onclick="authMode='login'; renderAccountTab()">로그인</button>
@@ -5743,13 +6099,19 @@
           ` : ''}
 
           <div class="field">
-            <label>아이디</label>
-            <input class="input" id="authId" value="${escapeHtml(authMode === 'login' ? savedUserIdPref : '')}" placeholder="사용할 아이디 입력 (이메일 불필요)" />
+            <label>아이디${authMode === 'signup' ? ' (영문 또는 숫자 4~15자)' : ''}</label>
+            <input class="input" id="authId" autocomplete="username"
+                   value="${escapeHtml(authMode === 'login' ? savedUserIdPref : '')}"
+                   placeholder="${authMode === 'signup' ? '예: triplover01' : '아이디 입력'}"
+                   ${authMode === 'signup' ? `maxlength="15" oninput="this.value=this.value.replace(/[^A-Za-z0-9]/g,''); document.getElementById('idErr').classList.remove('show')"` : ''} />
+            <div class="error-text" id="idErr"></div>
           </div>
 
           <div class="field">
-            <label>비밀번호</label>
-            <input class="input" type="password" id="authPw" placeholder="비밀번호 입력" />
+            <label>비밀번호${authMode === 'signup' ? ' (6자 이상)' : ''}</label>
+            <input class="input" type="password" id="authPw" autocomplete="${authMode === 'signup' ? 'new-password' : 'current-password'}"
+                   placeholder="비밀번호 입력" onkeydown="if(event.key==='Enter') submitAuth()" />
+            <div class="error-text" id="pwErr"></div>
           </div>
 
           ${authMode === 'login' ? `
@@ -5759,64 +6121,34 @@
             </label>
           ` : ''}
 
-          <button type="button" class="btn btn-primary" onclick="submitAuth()">
+          <button type="button" class="btn btn-primary" id="authSubmitBtn" onclick="submitAuth()">
             ${authMode === 'login' ? '아이디로 로그인' : '회원가입 완료'}
           </button>
         </div>
-
-        <div class="card">
-          <div style="font-size:13px;font-weight:700;color:var(--green);">비로그인 게스트 초대 코드</div>
-          <div class="code-box" style="margin-bottom:0;">
-            <div class="code-val">${state.guestCode}</div>
-            <div style="display:flex;gap:8px;justify-content:center;">
-              <button type="button" class="btn btn-sage btn-sm" onclick="copyText('${state.guestCode}')">코드 복사</button>
-            </div>
+        ${!supabaseConnState.restOk && supabaseConnState.errorDetail ? `
+          <div style="font-size:12px;color:var(--danger);background:#FFF6F6;border:1px solid #F6D6D6;border-radius:12px;padding:10px 12px;">
+            서버 연결 확인 필요: ${escapeHtml(supabaseConnState.errorDetail)}
           </div>
-        </div>
-        ${supabaseCardHtml}
+        ` : ''}
       `;
     }
 
-    function normalizeNickname(nick) {
-      return String(nick || '').trim().toLowerCase();
-    }
-
-    // 닉네임 중복 여부 확인 (로컬 + Supabase). excludeUserId는 본인 제외용
-    async function isNicknameTaken(nick, excludeUserId) {
-      const target = normalizeNickname(nick);
-      const localTaken = [...loadUsersRegistry(), ...(state.users || [])].some(
-        u => u && u.userId !== excludeUserId && normalizeNickname(u.nickname) === target
-      );
-      if (localTaken) return true;
-      try {
-        const rows = await sbRestFetch(`tripic_users?select=user_id,nickname&nickname=eq.${encodeURIComponent(String(nick).trim())}&limit=5`);
-        if (Array.isArray(rows)) {
-          return rows.some(r => r.user_id !== excludeUserId && normalizeNickname(r.nickname) === target);
-        }
-      } catch (e) {}
-      return false;
-    }
-
-    // 4자리 회원코드 중복 없이 발급 (로컬 + Supabase 확인)
-    async function generateUniqueMemberCode() {
-      const usedCodes = new Set(
-        [...loadUsersRegistry(), ...(state.users || [])].map(u => u && u.code).filter(Boolean)
-      );
-      if (state.guestCode) usedCodes.add(state.guestCode);
-
-      for (let attempt = 0; attempt < 30; attempt++) {
-        const candidate = genCode();
-        if (usedCodes.has(candidate)) continue;
-        try {
-          const rows = await sbRestFetch(`tripic_users?select=code&code=eq.${encodeURIComponent(candidate)}&limit=1`);
-          if (Array.isArray(rows) && rows.length > 0) {
-            usedCodes.add(candidate);
-            continue;
-          }
-        } catch (e) {}
-        return candidate;
+    function showFieldError(id, msg) {
+      const el = document.getElementById(id);
+      if (!el) {
+        showToast(msg);
+        return;
       }
-      return null;
+      el.textContent = msg;
+      el.classList.add('show');
+    }
+
+    async function isNicknameTaken(nick) {
+      try {
+        return Boolean(await sbRpc('is_nickname_taken', { p_nickname: String(nick || '').trim() }));
+      } catch (e) {
+        return false;
+      }
     }
 
     function openNicknameModal() {
@@ -5841,14 +6173,12 @@
     async function changeNickname() {
       if (!state.currentUser) return;
       const inp = document.getElementById('authNick');
-      const err = document.getElementById('nickErr');
       const saveBtn = document.getElementById('nickSaveBtn');
       const newNick = (inp ? inp.value : '').trim();
 
       if (!validateNickname() || newNick.length < 2) {
-        if (err && !err.classList.contains('show')) {
-          err.textContent = '닉네임은 2글자 이상 입력해 주세요.';
-          err.classList.add('show');
+        if (!document.getElementById('nickErr')?.classList.contains('show')) {
+          showFieldError('nickErr', '닉네임은 2글자 이상 입력해 주세요.');
         }
         return;
       }
@@ -5860,37 +6190,30 @@
       }
 
       if (saveBtn) saveBtn.disabled = true;
-      const taken = await isNicknameTaken(newNick, me.userId);
-      if (taken) {
+      if (await isNicknameTaken(newNick)) {
         if (saveBtn) saveBtn.disabled = false;
-        if (err) {
-          err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
-          err.classList.add('show');
-        }
+        showFieldError('nickErr', '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
         return;
       }
 
       try {
-        await sbRestFetch(`tripic_users?user_id=eq.${encodeURIComponent(me.userId)}`, {
+        await sbRestFetch(`profiles?id=eq.${encodeURIComponent(me.id)}`, {
           method: 'PATCH',
           headers: { 'Prefer': 'return=minimal' },
           body: { nickname: newNick }
         });
       } catch (e) {
+        if (saveBtn) saveBtn.disabled = false;
         if (e.status === 409 || /duplicate|unique|23505/i.test(e.message || '')) {
-          if (saveBtn) saveBtn.disabled = false;
-          if (err) {
-            err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
-            err.classList.add('show');
-          }
-          return;
+          showFieldError('nickErr', '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.');
+        } else {
+          showFieldError('nickErr', `닉네임을 저장하지 못했습니다: ${e.message}`);
         }
+        return;
       }
 
       const oldLabel = getCurrentActorLabel();
       me.nickname = newNick;
-      state.users = (state.users || []).map(u => (u.userId === me.userId ? { ...u, nickname: newNick } : u));
-      saveUsersRegistry(state.users);
       const newLabel = getCurrentActorLabel();
 
       // 내가 참여한 여행의 동행자 표시 이름도 새 닉네임으로 갱신
@@ -5910,8 +6233,86 @@
       showToast(`닉네임이 '${newNick}'(으)로 변경되었습니다.`);
 
       for (const t of changedTrips) {
-        await commitTripEdit(t);
+        await commitTripEdit(t, { includeMembers: true });
       }
+    }
+
+    // 비밀번호 변경 (forced: 초기화된 비밀번호로 로그인한 경우 → 닫을 수 없음)
+    function openChangePasswordModal(forced) {
+      openModal(`
+        <div class="modal-title">${forced ? '새 비밀번호를 설정해 주세요' : '비밀번호 변경'}</div>
+        ${forced ? `
+          <p style="font-size:13px;color:var(--muted);line-height:1.55;margin-bottom:12px;">
+            보안을 위해 초기화된 비밀번호(123456)는 더 이상 사용할 수 없습니다.
+            새 비밀번호를 설정해야 앱을 이용할 수 있어요.
+          </p>
+        ` : `
+          <div class="field">
+            <label>현재 비밀번호</label>
+            <input class="input" type="password" id="curPwInp" autocomplete="current-password" placeholder="현재 비밀번호" />
+          </div>
+        `}
+        <div class="field">
+          <label>새 비밀번호 (6자 이상)</label>
+          <input class="input" type="password" id="newPwInp" autocomplete="new-password" placeholder="새 비밀번호" />
+        </div>
+        <div class="field">
+          <label>새 비밀번호 확인</label>
+          <input class="input" type="password" id="newPwInp2" autocomplete="new-password" placeholder="새 비밀번호 다시 입력"
+                 onkeydown="if(event.key==='Enter') submitPasswordChange(${forced ? 'true' : 'false'})" />
+          <div class="error-text" id="newPwErr"></div>
+        </div>
+        <div class="modal-actions">
+          ${forced
+            ? `<button type="button" class="btn btn-outline" onclick="logout()">로그아웃</button>`
+            : `<button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>`}
+          <button type="button" class="btn btn-primary" id="pwSaveBtn" onclick="submitPasswordChange(${forced ? 'true' : 'false'})">비밀번호 변경</button>
+        </div>
+      `, { locked: Boolean(forced) });
+    }
+
+    async function submitPasswordChange(forced) {
+      const newPw = (document.getElementById('newPwInp')?.value || '');
+      const newPw2 = (document.getElementById('newPwInp2')?.value || '');
+      const btn = document.getElementById('pwSaveBtn');
+
+      if (newPw.length < 6) {
+        showFieldError('newPwErr', '새 비밀번호는 6자 이상 입력해 주세요.');
+        return;
+      }
+      if (newPw !== newPw2) {
+        showFieldError('newPwErr', '새 비밀번호가 서로 일치하지 않습니다.');
+        return;
+      }
+      if (newPw === '123456') {
+        showFieldError('newPwErr', '초기 비밀번호(123456)와 다른 비밀번호를 입력해 주세요.');
+        return;
+      }
+
+      if (btn) btn.disabled = true;
+      try {
+        if (!forced) {
+          const curPw = (document.getElementById('curPwInp')?.value || '');
+          const client = await getSupabaseClient();
+          const email = await toAuthEmail(state.currentUser.userId);
+          const { error } = await client.auth.signInWithPassword({ email, password: curPw });
+          if (error) throw new Error('현재 비밀번호가 일치하지 않습니다.');
+        }
+        await callEdgeFunction('account', { action: 'change_password', new_password: newPw }, true);
+        const client = await getSupabaseClient();
+        try {
+          const { data } = await client.auth.refreshSession();
+          if (data && data.session) authSession = data.session;
+        } catch (e) {}
+      } catch (e) {
+        if (btn) btn.disabled = false;
+        showFieldError('newPwErr', e.message || '비밀번호를 변경하지 못했습니다.');
+        return;
+      }
+
+      closeModal(true);
+      showToast('비밀번호가 변경되었습니다.');
+      if (forced) maybeOfferGuestTripImport();
     }
 
     async function reconnectSupabaseNow() {
@@ -5927,114 +6328,62 @@
 
     async function submitAuth() {
       const userId = (document.getElementById('authId').value || '').trim();
-      const pw = (document.getElementById('authPw').value || '').trim();
+      const pw = (document.getElementById('authPw').value || '');
+      const btn = document.getElementById('authSubmitBtn');
+      ['idErr', 'pwErr'].forEach(id => document.getElementById(id)?.classList.remove('show'));
+
       if (!userId || !pw) {
         showToast('아이디와 비밀번호를 모두 입력해 주세요.');
         return;
       }
 
+      let nick = '';
       if (authMode === 'signup') {
-        const nick = (document.getElementById('authNick').value || '').trim();
+        nick = (document.getElementById('authNick').value || '').trim();
         if (!validateNickname() || nick.length < 2) {
-          validateNickname();
-          const err = document.getElementById('nickErr');
-          if (err && !err.textContent) {
-            err.textContent = '닉네임은 2글자 이상 입력해 주세요.';
-            err.classList.add('show');
+          if (!document.getElementById('nickErr')?.classList.contains('show')) {
+            showFieldError('nickErr', '닉네임은 2글자 이상 입력해 주세요.');
           }
           return;
         }
-        if (state.users.some(u => u.userId === userId)) {
-          showToast('이미 사용 중인 아이디입니다.');
-          return;
+      }
+
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = authMode === 'login' ? '로그인 중...' : '가입 처리 중...';
+      }
+
+      try {
+        let session;
+        if (authMode === 'signup') {
+          session = await signUpWithLoginId(userId, pw, nick);
+          persistSavedUserId(userId);
+        } else {
+          session = await signInWithLoginId(userId, pw);
+          const saveIdChecked = document.getElementById('saveIdCheckbox')?.checked ?? true;
+          persistSavedUserId(saveIdChecked ? userId : '');
         }
-
-        if (await isNicknameTaken(nick, null)) {
-          const err = document.getElementById('nickErr');
-          if (err) {
-            err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
-            err.classList.add('show');
-          }
-          return;
+        const wasSignup = authMode === 'signup';
+        await applySignedInSession(session);
+        if (wasSignup) {
+          ingestIncomingNotification({
+            id: 'notif_welcome_' + Date.now(),
+            type: 'info',
+            title: `${state.currentUser.nickname}님, 트립픽 가입 완료`,
+            message: `전용 4자리 초대 코드 [${state.currentUser.code}]가 발급되었습니다. 내 개인 일정 공간이 준비되었습니다.`,
+            read: false
+          }, false);
+          showToast(`${state.currentUser.nickname}님, 가입을 환영합니다.`);
+        } else {
+          showToast(`${state.currentUser.nickname}님의 개인 일정을 불러왔습니다.`);
         }
-
-        const uniqueCode = await generateUniqueMemberCode();
-        if (!uniqueCode) {
-          showToast('회원코드 발급에 실패했습니다. 잠시 후 다시 시도해 주세요.');
-          return;
+      } catch (e) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = authMode === 'login' ? '아이디로 로그인' : '회원가입 완료';
         }
-
-        const newUser = { userId, pw, nickname: nick, code: uniqueCode };
-
-        try {
-          const existingRows = await sbRestFetch(`tripic_users?select=user_id&user_id=eq.${encodeURIComponent(userId)}&limit=1`);
-          if (Array.isArray(existingRows) && existingRows.length > 0) {
-            showToast('Supabase에 이미 등록된 아이디입니다.');
-            return;
-          }
-          await sbRestFetch('tripic_users', {
-            method: 'POST',
-            headers: { 'Prefer': 'return=minimal' },
-            body: {
-              user_id: newUser.userId,
-              pw: newUser.pw,
-              nickname: newUser.nickname,
-              code: newUser.code
-            }
-          });
-          supabaseConnState.restOk = true;
-          supabaseConnState.errorDetail = '';
-        } catch (e) {
-          showToast(`클라우드 저장 참고(${e.message}) · 로컬 계정은 생성됩니다.`);
-        }
-
-        state.users.push(newUser);
-        saveUsersRegistry(state.users);
-        persistSavedUserId(newUser.userId);
-        loadScopedAccountData(newUser);
-        saveState();
-        await initSupabaseClient();
-        renderAccountTab();
-        ingestIncomingNotification({
-          id: 'notif_welcome_' + Date.now(),
-          type: 'info',
-          title: `${nick}님, 트립픽 가입 완료`,
-          message: `전용 4자리 초대 코드 [${newUser.code}]가 발급되었습니다. 내 개인 일정 공간이 준비되었습니다.`,
-          read: false
-        }, false);
-        showToast(`${nick}님, 가입을 환영합니다.`);
-      } else {
-        let found = state.users.find(u => u.userId === userId && u.pw === pw);
-
-        if (!found) {
-          try {
-            const rows = await sbRestFetch(`tripic_users?select=*&user_id=eq.${encodeURIComponent(userId)}&pw=eq.${encodeURIComponent(pw)}&limit=1`);
-            if (Array.isArray(rows) && rows[0]) {
-              found = {
-                userId: rows[0].user_id,
-                pw: rows[0].pw,
-                nickname: rows[0].nickname,
-                code: rows[0].code
-              };
-              state.users.push(found);
-              saveUsersRegistry(state.users);
-              supabaseConnState.restOk = true;
-              supabaseConnState.errorDetail = '';
-            }
-          } catch (e) {}
-        }
-
-        if (!found) {
-          showToast('아이디 또는 비밀번호가 일치하지 않습니다.');
-          return;
-        }
-        const saveIdChecked = document.getElementById('saveIdCheckbox')?.checked ?? true;
-        persistSavedUserId(saveIdChecked ? found.userId : '');
-        loadScopedAccountData(found);
-        saveState();
-        await initSupabaseClient();
-        renderAccountTab();
-        showToast(`${found.nickname}님의 개인 일정을 불러왔습니다.`);
+        const field = e.field === 'nickname' ? 'nickErr' : (e.field === 'id' ? 'idErr' : 'pwErr');
+        showFieldError(field, e.message || '처리 중 오류가 발생했습니다.');
       }
     }
 
@@ -6050,55 +6399,60 @@
     }
 
     async function logout() {
-      const idToKeep = savedUserIdPref;
-      loadScopedAccountData(null);
-      if (idToKeep) {
-        persistSavedUserId(idToKeep);
+      const client = await getSupabaseClient();
+      const uid = getCurrentActorId();
+      handleSignedOutLocally('로그아웃되었습니다.');
+      if (client) {
+        try {
+          await client.auth.signOut();
+        } catch (e) {}
       }
-      saveState();
-      await initSupabaseClient();
-      closeModal();
-      renderAccountTab();
-      showToast('로그아웃되었습니다.');
+      if (uid) {
+        try {
+          localStorage.removeItem(getScopedStateKey(uid));
+        } catch (e) {}
+      }
     }
 
     function confirmDeleteAccount() {
       openModal(`
         <div class="modal-title">계정 탈퇴 확인</div>
-        <p style="font-size:14px;color:var(--muted);line-height:1.5;">
-          탈퇴 시 계정 정보와 개인 초대 코드가 삭제됩니다. 정말 탈퇴하시겠습니까?
+        <p style="font-size:14px;color:var(--muted);line-height:1.55;">
+          탈퇴하면 계정 정보와 개인 초대 코드가 삭제됩니다.<br/>
+          내가 방장인 여행은 다음 동행자에게 넘어가고, 동행자가 없는 여행은 삭제됩니다. 정말 탈퇴하시겠습니까?
         </p>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
-          <button type="button" class="btn btn-danger" onclick="deleteAccount()">계정 탈퇴</button>
+          <button type="button" class="btn btn-danger" id="deleteAccBtn" onclick="deleteAccount()">계정 탈퇴</button>
         </div>
       `);
     }
 
     async function deleteAccount() {
-      if (state.currentUser) {
-        const delId = state.currentUser.userId;
-        try {
-          await sbRestFetch(`tripic_users?user_id=eq.${encodeURIComponent(delId)}`, {
-            method: 'DELETE',
-            headers: { 'Prefer': 'return=minimal' }
-          });
-        } catch (e) {}
-        try {
-          localStorage.removeItem(getScopedStateKey(delId));
-        } catch (e) {}
-        const updatedUsers = state.users.filter(u => u.userId !== delId);
-        saveUsersRegistry(updatedUsers);
-        if (savedUserIdPref === delId) {
-          persistSavedUserId('');
-        }
-        loadScopedAccountData(null);
+      if (!state.currentUser) return;
+      const btn = document.getElementById('deleteAccBtn');
+      if (btn) btn.disabled = true;
+      const uid = getCurrentActorId();
+      const loginId = state.currentUser.userId;
+      try {
+        await callEdgeFunction('account', { action: 'delete' }, true);
+      } catch (e) {
+        if (btn) btn.disabled = false;
+        closeModal();
+        showToast(`탈퇴 처리에 실패했습니다: ${e.message}`);
+        return;
       }
-      saveState();
-      await initSupabaseClient();
-      closeModal();
-      renderAccountTab();
-      showToast('계정이 탈퇴 처리되었습니다.');
+      try {
+        localStorage.removeItem(getScopedStateKey(uid));
+      } catch (e) {}
+      if (savedUserIdPref === loginId) persistSavedUserId('');
+      handleSignedOutLocally('계정이 탈퇴 처리되었습니다.');
+      const client = await getSupabaseClient();
+      if (client) {
+        try {
+          await client.auth.signOut({ scope: 'local' });
+        } catch (e) {}
+      }
     }
 
     function simulateIncomingInvite() {
@@ -6128,28 +6482,33 @@
         id: 'notif_invite_' + Date.now(),
         type: 'invite',
         title: '민지(K4P2)님의 여행 동행 초대',
-        message: "'강릉 바다 & 커피 1박 2일' 일정에 동행자로 초대했습니다.",
+        message: "'강릉 바다 & 커피 1박 2일' 일정에 동행자로 초대했습니다. (테스트)",
         senderId: 'demo_host_minji',
         senderName: '민지(K4P2)',
         senderCode: 'K4P2',
         tripPayload: sampleTrip,
         status: 'pending',
-        read: false
+        read: false,
+        demo: true
       }, true);
     }
 
     function updateHeaderPill() {
       const pill = document.getElementById('headerUserPill');
       if (!pill) return;
-      pill.textContent = state.currentUser ? `${state.currentUser.nickname} · ${state.currentUser.code}` : `게스트 · ${state.guestCode}`;
+      pill.textContent = state.currentUser ? `${state.currentUser.nickname} · ${state.currentUser.code}` : '로그인 필요';
     }
 
-    function openModal(html) {
+    function openModal(html, opts = {}) {
+      window._modalLocked = Boolean(opts.locked);
       document.getElementById('modalContent').innerHTML = html;
       document.getElementById('modalBackdrop').classList.add('open');
     }
 
-    function closeModal() {
+    // force: 닫을 수 없는 모달(비밀번호 변경 강제 등)도 닫기
+    function closeModal(force) {
+      if (window._modalLocked && force !== true) return;
+      window._modalLocked = false;
       document.getElementById('modalBackdrop').classList.remove('open');
     }
 
@@ -6228,9 +6587,12 @@
       resetCreateFormInputs();
       updateHeaderPill();
       updateBellBadge();
-      renderRouteTab();
-      await initSupabaseClient();
-      renderRouteTab();
+      setAuthLocked(true);
+      const health = await checkSupabaseRestHealth();
+      supabaseConnState.restOk = health.ok;
+      supabaseConnState.errorDetail = health.ok ? '' : health.reason;
+      const restored = await restoreSession();
+      if (!restored) renderAccountTab();
       window._splashTimer = setTimeout(hideSplash, 1950);
     });
   </script>
