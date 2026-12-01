@@ -5088,10 +5088,18 @@
       try {
         const maps = await loadKakaoMapsSdk(key);
         if (isStaleRender()) return;
-        const currentKakaoEl = document.getElementById('kakaoMapContainer');
+        const placeholderEl = document.getElementById('kakaoMapContainer');
         const currentCanvasEl = document.getElementById('routeCanvas');
         const currentNoteEl = document.getElementById('kakaoMapStatusNote');
-        if (!currentKakaoEl || !currentCanvasEl) return;
+        if (!placeholderEl || !currentCanvasEl) return;
+
+        // 지도 DOM은 한 번만 만들고 재사용: 화면이 다시 그려지면 새 자리(placeholder)에 기존 지도 요소를 옮겨 붙임
+        if (!kakaoMapState.mapContainerEl) {
+          kakaoMapState.mapContainerEl = placeholderEl;
+        } else if (placeholderEl !== kakaoMapState.mapContainerEl) {
+          placeholderEl.replaceWith(kakaoMapState.mapContainerEl);
+        }
+        const currentKakaoEl = kakaoMapState.mapContainerEl;
 
         currentKakaoEl.classList.add('active');
         currentCanvasEl.classList.add('hidden-map');
@@ -5101,14 +5109,14 @@
           currentNoteEl.textContent = 'Kakao Maps Open API (services) 연결됨 · 실제 지도 위에 동선 표시 중';
         }
 
-        // 화면이 다시 그려지면 지도 컨테이너 DOM이 새로 생성되므로, 이전 컨테이너에 묶인 지도 대신 새로 생성
-        if (!kakaoMapState.mapInstance || kakaoMapState.mapContainerEl !== currentKakaoEl) {
+        // 지도 인스턴스는 최초 1회(또는 키 변경 후)만 생성하고, 이후에는 크기만 다시 계산
+        if (!kakaoMapState.mapInstance) {
           clearKakaoMapOverlays();
+          currentKakaoEl.innerHTML = '';
           kakaoMapState.mapInstance = new maps.Map(currentKakaoEl, {
             center: new maps.LatLng(37.5665, 126.9780),
             level: 6
           });
-          kakaoMapState.mapContainerEl = currentKakaoEl;
         } else {
           kakaoMapState.mapInstance.relayout();
         }
@@ -5138,10 +5146,7 @@
           bounds.extend(latlng);
 
           const isLast = idx === stops.length - 1;
-          const markerContent = document.createElement('div');
-          markerContent.className = `kakao-marker-badge ${isLast ? 'last-stop' : ''}`;
-          markerContent.textContent = String(idx + 1);
-          markerContent.title = stops[idx].name || '';
+          const markerContent = `<div class="kakao-marker-badge ${isLast ? 'last-stop' : ''}" title="${escapeHtml(stops[idx].name || '')}">${idx + 1}</div>`;
 
           const customOverlay = new maps.CustomOverlay({
             position: latlng,
