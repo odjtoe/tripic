@@ -1757,9 +1757,7 @@
     function loadKakaoAppKey() {
       try {
         const stored = (localStorage.getItem(KAKAO_APP_KEY_STORAGE) || '').trim();
-        return stored === '02053cd6e8bc0ff6ceb5411103778232' || !stored
-          ? DEFAULT_KAKAO_JS_KEY
-          : stored;
+        return stored || DEFAULT_KAKAO_JS_KEY;
       } catch (e) {
         return DEFAULT_KAKAO_JS_KEY;
       }
@@ -1767,7 +1765,7 @@
 
     function saveKakaoAppKey(key) {
       const cleaned = (key || '').trim();
-      kakaoMapState.appKey = cleaned || DEFAULT_KAKAO_JS_KEY;
+      kakaoMapState.appKey = cleaned || '';
       try {
         if (cleaned) {
           localStorage.setItem(KAKAO_APP_KEY_STORAGE, cleaned);
@@ -1831,58 +1829,58 @@
     };
 
     const OFFICIAL_REGIONS_DB = [
-      { official: '서울특별시', core: '서울', badge: '특별시', desc: '대한민국 수도 · 광역자치단체', keywords: '서울 seoul 수도권' },
-      { official: '서울특별시 강남구', core: '서울', badge: '자치구', desc: '서울특별시 남동부 · 강남/역삼/삼성/압구정', keywords: '서울 강남 역삼 삼성 청담 압구정' },
-      { official: '서울특별시 마포구', core: '서울', badge: '자치구', desc: '서울특별시 서부 · 홍대/연남/합정/망원', keywords: '서울 마포 홍대 연남 합정 망원' },
-      { official: '서울특별시 종로구', core: '서울', badge: '자치구', desc: '서울특별시 도심 · 경복궁/익선동/삼청동/혜화', keywords: '서울 종로 광화문 익선동 북촌 삼청동' },
-      { official: '서울특별시 성동구', core: '서울', badge: '자치구', desc: '서울특별시 동부 · 성수/서울숲/왕십리', keywords: '서울 성동 성수 서울숲' },
-      { official: '서울특별시 송파구', core: '서울', badge: '자치구', desc: '서울특별시 남동부 · 잠실/석촌호수/방이동', keywords: '서울 송파 잠실 롯데월드' },
-      { official: '부산광역시', core: '부산', badge: '광역시', desc: '대한민국 제2의 도시 · 해양관광도시', keywords: '부산 busan 영남' },
-      { official: '부산광역시 해운대구', core: '부산', badge: '자치구', desc: '부산광역시 동부 · 해운대/센텀시티/송정', keywords: '부산 해운대 센텀 송정' },
-      { official: '부산광역시 수영구', core: '부산', badge: '자치구', desc: '부산광역시 · 광안리/민락/남천', keywords: '부산 수영 광안리' },
-      { official: '제주특별자치도', core: '제주', badge: '특별자치도', desc: '대한민국 대표 섬 여행지 · 제주 전역', keywords: '제주 jeju 제주도' },
-      { official: '제주특별자치도 제주시', core: '제주', badge: '행정시', desc: '제주 북부 · 애월/함덕/구좌/한림/우도', keywords: '제주 제주시 애월 함덕 월정리 협재 우도' },
-      { official: '제주특별자치도 서귀포시', core: '제주', badge: '행정시', desc: '제주 남부 · 중문/성산/표선/안덕', keywords: '제주 서귀포 성산 중문 표선' },
-      { official: '경기도 용인시 수지구', core: '수지', badge: '행정구', desc: '경기도 용인시 북서부 · 수지구청/죽전/성복/광교상현', keywords: '경기 용인 수지 수지구청 죽전 성복 상현' },
-      { official: '경기도 용인시', core: '용인', badge: '특례시', desc: '경기도 남부 · 수지/기흥/처인/에버랜드', keywords: '경기 용인 기흥 처인 에버랜드' },
-      { official: '경기도 수원시', core: '수원', badge: '특례시', desc: '경기도 도청 소재지 · 행궁동/수원화성/광교', keywords: '경기 수원 행궁 광교 인계' },
-      { official: '경기도 성남시 분당구', core: '분당', badge: '행정구', desc: '경기도 성남시 · 판교/서현/정자/율동공원', keywords: '경기 성남 분당 판교 서현 정자' },
-      { official: '경기도 가평군', core: '가평', badge: '군', desc: '경기도 북동부 · 남이섬/자라섬/청평', keywords: '경기 가평 청평 남이섬 아침고요수목원' },
-      { official: '경기도 파주시', core: '파주', badge: '시', desc: '경기도 북서부 · 헤이리/임진각/출판도시', keywords: '경기 파주 헤이리 문산' },
-      { official: '인천광역시', core: '인천', badge: '광역시', desc: '대한민국 관문 도시 · 송도/월미도/차이나타운', keywords: '인천 incheon 송도 영종도' },
-      { official: '인천광역시 강화군', core: '강화', badge: '군', desc: '인천광역시 북서부 · 강화도/석모도', keywords: '인천 강화 강화도' },
-      { official: '대구광역시', core: '대구', badge: '광역시', desc: '영남 내륙 중심 도시 · 동성로/수성못', keywords: '대구 daegu 동성로 수성' },
-      { official: '대전광역시', core: '대전', badge: '광역시', desc: '대한민국 교통 중심지 · 성심당/유성온천', keywords: '대전 daejeon 유성 둔산' },
-      { official: '광주광역시', core: '광주', badge: '광역시', desc: '호남 중심 도시 · 양림동/동명동/무등산', keywords: '광주 gwangju 동명동 양림동' },
-      { official: '울산광역시', core: '울산', badge: '광역시', desc: '동남권 해안 산업·관광 도시 · 간절곶/대왕암', keywords: '울산 ulsan 간절곶' },
-      { official: '세종특별자치시', core: '세종', badge: '특별자치시', desc: '행정중심복합도시 · 세종호수공원', keywords: '세종 sejong' },
-      { official: '강원특별자치도 강릉시', core: '강릉', badge: '시', desc: '강원 동해안 대표 관광도시 · 경포/안목해변', keywords: '강원 강릉 경포 안목 주문진' },
-      { official: '강원특별자치도 속초시', core: '속초', badge: '시', desc: '강원 북부 해안 도시 · 설악산/속초해변/중앙시장', keywords: '강원 속초 설악산 아바이마을' },
-      { official: '강원특별자치도 춘천시', core: '춘천', badge: '시', desc: '강원특별자치도 도청 소재지 · 소양강/남이섬/닭갈비', keywords: '강원 춘천 소양강' },
-      { official: '강원특별자치도 양양군', core: '양양', badge: '군', desc: '강원 동해안 서핑·해변 명소 · 죽도/하조대', keywords: '강원 양양 서피비치 하조대' },
-      { official: '강원특별자치도 평창군', core: '평창', badge: '군', desc: '강원 고원 휴양 도시 · 대관령/월정사', keywords: '강원 평창 대관령' },
-      { official: '전북특별자치도 전주시', core: '전주', badge: '시', desc: '전북 대표 전통문화도시 · 전주한옥마을/객리단길', keywords: '전북 전라북도 전주 한옥마을' },
-      { official: '전북특별자치도 군산시', core: '군산', badge: '시', desc: '전북 서해안 근대역사도시 · 선유도/경암동', keywords: '전북 전라북도 군산 선유도' },
-      { official: '전라남도 여수시', core: '여수', badge: '시', desc: '남해안 대표 해양관광도시 · 여수밤바다/오동도/향일암', keywords: '전남 전라남도 여수 오동도' },
-      { official: '전라남도 순천시', core: '순천', badge: '시', desc: '대한민국 생태수도 · 순천만국가정원/순천만습지', keywords: '전남 전라남도 순천 순천만' },
-      { official: '전라남도 담양군', core: '담양', badge: '군', desc: '전남 내륙 힐링 여행지 · 죽녹원/메타세쿼이아길', keywords: '전남 전라남도 담양 죽녹원' },
-      { official: '전라남도 목포시', core: '목포', badge: '시', desc: '서남해안 항구도시 · 유달산/목포해상케이블카', keywords: '전남 전라남도 목포' },
-      { official: '경상북도 경주시', core: '경주', badge: '시', desc: '천년고도 역사문화도시 · 황리단길/불국사/첨성대', keywords: '경북 경상북도 경주 황리단길 불국사' },
-      { official: '경상북도 포항시', core: '포항', badge: '시', desc: '경북 동해안 항구도시 · 호미곶/영일대/스페이스워크', keywords: '경북 경상북도 포항 호미곶 영일대' },
-      { official: '경상북도 안동시', core: '안동', badge: '시', desc: '한국 정신문화의 수도 · 하회마을/월영교', keywords: '경북 경상북도 안동 하회마을' },
-      { official: '경상남도 거제시', core: '거제', badge: '시', desc: '남해안 섬 관광도시 · 바람의언덕/외도', keywords: '경남 경상남도 거제 거제도' },
-      { official: '경상남도 통영시', core: '통영', badge: '시', desc: '동양의 나폴리 · 동피랑/미륵산케이블카', keywords: '경남 경상남도 통영 동피랑' },
-      { official: '경상남도 남해군', core: '남해', badge: '군', desc: '남해안 보물섬 · 독일마을/다랭이마을', keywords: '경남 경상남도 남해 독일마을' },
-      { official: '충청남도 태안군', core: '태안', badge: '군', desc: '서해안 해변 휴양지 · 안면도/꽃지해수욕장', keywords: '충남 충청남도 태안 안면도' },
-      { official: '충청남도 보령시', core: '보령', badge: '시', desc: '서해안 해양도시 · 대천해수욕장/무창포', keywords: '충남 충청남도 보령 대천' },
-      { official: '충청북도 단양군', core: '단양', badge: '군', desc: '남한강 절경 관광도시 · 도담삼봉/만천하스카이워크', keywords: '충북 충청북도 단양' },
-      { official: '일본 도쿄도', core: '도쿄', badge: '해외 도시', desc: '일본 수도 · 시부야/신주쿠/아사쿠사/긴자', keywords: '일본 도쿄 tokyo' },
-      { official: '일본 오사카부', core: '오사카', badge: '해외 도시', desc: '일본 간사이 중심 · 도톤보리/난바/우메다', keywords: '일본 오사카 osaka' },
-      { official: '일본 후쿠오카현', core: '후쿠오카', badge: '해외 도시', desc: '일본 규슈 대표 여행지 · 하카타/텐진/유후인', keywords: '일본 후쿠오카 fukuoka' },
-      { official: '프랑스 파리', core: '파리', badge: '해외 도시', desc: '프랑스 수도 · 에펠탑/루브르/몽마르트르', keywords: '프랑스 파리 paris' },
-      { official: '영국 런던', core: '런던', badge: '해외 도시', desc: '영국 수도 · 빅벤/대영박물관/소호', keywords: '영국 런던 london' },
-      { official: '태국 방콕', core: '방콕', badge: '해외 도시', desc: '태국 수도 · 왓아룬/카오산로드/시암', keywords: '태국 방콕 bangkok' },
-      { official: '베트남 다낭', core: '다낭', badge: '해외 도시', desc: '베트남 중부 휴양지 · 미케비치/바나힐/호이안', keywords: '베트남 다낭 danang 호이안' }
+      { official: '서울특별시', core: '서울', badge: '특별시', desc: '대한민국 수도 · 광역자치단체', keywords: '서울 seoul 수도권', lat: 37.5665, lon: 126.9780 },
+      { official: '서울특별시 강남구', core: '서울', badge: '자치구', desc: '서울특별시 남동부 · 강남/역삼/삼성/압구정', keywords: '서울 강남 역삼 삼성 청담 압구정', lat: 37.5172, lon: 127.0473 },
+      { official: '서울특별시 마포구', core: '서울', badge: '자치구', desc: '서울특별시 서부 · 홍대/연남/합정/망원', keywords: '서울 마포 홍대 연남 합정 망원', lat: 37.5663, lon: 126.9016 },
+      { official: '서울특별시 종로구', core: '서울', badge: '자치구', desc: '서울특별시 도심 · 경복궁/익선동/삼청동/혜화', keywords: '서울 종로 광화문 익선동 북촌 삼청동', lat: 37.5735, lon: 126.9790 },
+      { official: '서울특별시 성동구', core: '서울', badge: '자치구', desc: '서울특별시 동부 · 성수/서울숲/왕십리', keywords: '서울 성동 성수 서울숲', lat: 37.5634, lon: 127.0369 },
+      { official: '서울특별시 송파구', core: '서울', badge: '자치구', desc: '서울특별시 남동부 · 잠실/석촌호수/방이동', keywords: '서울 송파 잠실 롯데월드', lat: 37.5145, lon: 127.1059 },
+      { official: '부산광역시', core: '부산', badge: '광역시', desc: '대한민국 제2의 도시 · 해양관광도시', keywords: '부산 busan 영남', lat: 35.1796, lon: 129.0756 },
+      { official: '부산광역시 해운대구', core: '부산', badge: '자치구', desc: '부산광역시 동부 · 해운대/센텀시티/송정', keywords: '부산 해운대 센텀 송정', lat: 35.1631, lon: 129.1636 },
+      { official: '부산광역시 수영구', core: '부산', badge: '자치구', desc: '부산광역시 · 광안리/민락/남천', keywords: '부산 수영 광안리', lat: 35.1456, lon: 129.1131 },
+      { official: '제주특별자치도', core: '제주', badge: '특별자치도', desc: '대한민국 대표 섬 여행지 · 제주 전역', keywords: '제주 jeju 제주도', lat: 33.4890, lon: 126.4983 },
+      { official: '제주특별자치도 제주시', core: '제주', badge: '행정시', desc: '제주 북부 · 애월/함덕/구좌/한림/우도', keywords: '제주 제주시 애월 함덕 월정리 협재 우도', lat: 33.4996, lon: 126.5312 },
+      { official: '제주특별자치도 서귀포시', core: '제주', badge: '행정시', desc: '제주 남부 · 중문/성산/표선/안덕', keywords: '제주 서귀포 성산 중문 표선', lat: 33.2541, lon: 126.5601 },
+      { official: '경기도 용인시 수지구', core: '수지', badge: '행정구', desc: '경기도 용인시 북서부 · 수지구청/죽전/성복/광교상현', keywords: '경기 용인 수지 수지구청 죽전 성복 상현', lat: 37.3221, lon: 127.0977 },
+      { official: '경기도 용인시', core: '용인', badge: '특례시', desc: '경기도 남부 · 수지/기흥/처인/에버랜드', keywords: '경기 용인 기흥 처인 에버랜드', lat: 37.2411, lon: 127.1776 },
+      { official: '경기도 수원시', core: '수원', badge: '특례시', desc: '경기도 도청 소재지 · 행궁동/수원화성/광교', keywords: '경기 수원 행궁 광교 인계', lat: 37.2636, lon: 127.0286 },
+      { official: '경기도 성남시 분당구', core: '분당', badge: '행정구', desc: '경기도 성남시 · 판교/서현/정자/율동공원', keywords: '경기 성남 분당 판교 서현 정자', lat: 37.3827, lon: 127.1189 },
+      { official: '경기도 가평군', core: '가평', badge: '군', desc: '경기도 북동부 · 남이섬/자라섬/청평', keywords: '경기 가평 청평 남이섬 아침고요수목원', lat: 37.8315, lon: 127.5095 },
+      { official: '경기도 파주시', core: '파주', badge: '시', desc: '경기도 북서부 · 헤이리/임진각/출판도시', keywords: '경기 파주 헤이리 문산', lat: 37.7599, lon: 126.7802 },
+      { official: '인천광역시', core: '인천', badge: '광역시', desc: '대한민국 관문 도시 · 송도/월미도/차이나타운', keywords: '인천 incheon 송도 영종도', lat: 37.4563, lon: 126.7052 },
+      { official: '인천광역시 강화군', core: '강화', badge: '군', desc: '인천광역시 북서부 · 강화도/석모도', keywords: '인천 강화 강화도', lat: 37.7465, lon: 126.4881 },
+      { official: '대구광역시', core: '대구', badge: '광역시', desc: '영남 내륙 중심 도시 · 동성로/수성못', keywords: '대구 daegu 동성로 수성', lat: 35.8714, lon: 128.6014 },
+      { official: '대전광역시', core: '대전', badge: '광역시', desc: '대한민국 교통 중심지 · 성심당/유성온천', keywords: '대전 daejeon 유성 둔산', lat: 36.3504, lon: 127.3845 },
+      { official: '광주광역시', core: '광주', badge: '광역시', desc: '호남 중심 도시 · 양림동/동명동/무등산', keywords: '광주 gwangju 동명동 양림동', lat: 35.1595, lon: 126.8526 },
+      { official: '울산광역시', core: '울산', badge: '광역시', desc: '동남권 해안 산업·관광 도시 · 간절곶/대왕암', keywords: '울산 ulsan 간절곶', lat: 35.5384, lon: 129.3114 },
+      { official: '세종특별자치시', core: '세종', badge: '특별자치시', desc: '행정중심복합도시 · 세종호수공원', keywords: '세종 sejong', lat: 36.4801, lon: 127.2890 },
+      { official: '강원특별자치도 강릉시', core: '강릉', badge: '시', desc: '강원 동해안 대표 관광도시 · 경포/안목해변', keywords: '강원 강릉 경포 안목 주문진', lat: 37.7519, lon: 128.8761 },
+      { official: '강원특별자치도 속초시', core: '속초', badge: '시', desc: '강원 북부 해안 도시 · 설악산/속초해변/중앙시장', keywords: '강원 속초 설악산 아바이마을', lat: 38.2070, lon: 128.5918 },
+      { official: '강원특별자치도 춘천시', core: '춘천', badge: '시', desc: '강원특별자치도 도청 소재지 · 소양강/남이섬/닭갈비', keywords: '강원 춘천 소양강', lat: 37.8813, lon: 127.7298 },
+      { official: '강원특별자치도 양양군', core: '양양', badge: '군', desc: '강원 동해안 서핑·해변 명소 · 죽도/하조대', keywords: '강원 양양 서피비치 하조대', lat: 38.0754, lon: 128.6189 },
+      { official: '강원특별자치도 평창군', core: '평창', badge: '군', desc: '강원 고원 휴양 도시 · 대관령/월정사', keywords: '강원 평창 대관령', lat: 37.3705, lon: 128.3902 },
+      { official: '전북특별자치도 전주시', core: '전주', badge: '시', desc: '전북 대표 전통문화도시 · 전주한옥마을/객리단길', keywords: '전북 전라북도 전주 한옥마을', lat: 35.8242, lon: 127.1480 },
+      { official: '전북특별자치도 군산시', core: '군산', badge: '시', desc: '전북 서해안 근대역사도시 · 선유도/경암동', keywords: '전북 전라북도 군산 선유도', lat: 35.9677, lon: 126.7366 },
+      { official: '전라남도 여수시', core: '여수', badge: '시', desc: '남해안 대표 해양관광도시 · 여수밤바다/오동도/향일암', keywords: '전남 전라남도 여수 오동도', lat: 34.7604, lon: 127.6622 },
+      { official: '전라남도 순천시', core: '순천', badge: '시', desc: '대한민국 생태수도 · 순천만국가정원/순천만습지', keywords: '전남 전라남도 순천 순천만', lat: 34.9506, lon: 127.4872 },
+      { official: '전라남도 담양군', core: '담양', badge: '군', desc: '전남 내륙 힐링 여행지 · 죽녹원/메타세쿼이아길', keywords: '전남 전라남도 담양 죽녹원', lat: 35.3211, lon: 126.9882 },
+      { official: '전라남도 목포시', core: '목포', badge: '시', desc: '서남해안 항구도시 · 유달산/목포해상케이블카', keywords: '전남 전라남도 목포', lat: 34.8118, lon: 126.3922 },
+      { official: '경상북도 경주시', core: '경주', badge: '시', desc: '천년고도 역사문화도시 · 황리단길/불국사/첨성대', keywords: '경북 경상북도 경주 황리단길 불국사', lat: 35.8562, lon: 129.2247 },
+      { official: '경상북도 포항시', core: '포항', badge: '시', desc: '경북 동해안 항구도시 · 호미곶/영일대/스페이스워크', keywords: '경북 경상북도 포항 호미곶 영일대', lat: 36.0190, lon: 129.3435 },
+      { official: '경상북도 안동시', core: '안동', badge: '시', desc: '한국 정신문화의 수도 · 하회마을/월영교', keywords: '경북 경상북도 안동 하회마을', lat: 36.5684, lon: 128.7294 },
+      { official: '경상남도 거제시', core: '거제', badge: '시', desc: '남해안 섬 관광도시 · 바람의언덕/외도', keywords: '경남 경상남도 거제 거제도', lat: 34.8806, lon: 128.6211 },
+      { official: '경상남도 통영시', core: '통영', badge: '시', desc: '동양의 나폴리 · 동피랑/미륵산케이블카', keywords: '경남 경상남도 통영 동피랑', lat: 34.8544, lon: 128.4332 },
+      { official: '경상남도 남해군', core: '남해', badge: '군', desc: '남해안 보물섬 · 독일마을/다랭이마을', keywords: '경남 경상남도 남해 독일마을', lat: 34.8377, lon: 127.8924 },
+      { official: '충청남도 태안군', core: '태안', badge: '군', desc: '서해안 해변 휴양지 · 안면도/꽃지해수욕장', keywords: '충남 충청남도 태안 안면도', lat: 36.7456, lon: 126.2981 },
+      { official: '충청남도 보령시', core: '보령', badge: '시', desc: '서해안 해양도시 · 대천해수욕장/무창포', keywords: '충남 충청남도 보령 대천', lat: 36.3335, lon: 126.6129 },
+      { official: '충청북도 단양군', core: '단양', badge: '군', desc: '남한강 절경 관광도시 · 도담삼봉/만천하스카이워크', keywords: '충북 충청북도 단양', lat: 36.9845, lon: 128.3655 },
+      { official: '일본 도쿄도', core: '도쿄', badge: '해외 도시', desc: '일본 수도 · 시부야/신주쿠/아사쿠사/긴자', keywords: '일본 도쿄 tokyo', lat: 35.6762, lon: 139.6503 },
+      { official: '일본 오사카부', core: '오사카', badge: '해외 도시', desc: '일본 간사이 중심 · 도톤보리/난바/우메다', keywords: '일본 오사카 osaka', lat: 34.6937, lon: 135.5023 },
+      { official: '일본 후쿠오카현', core: '후쿠오카', badge: '해외 도시', desc: '일본 규슈 대표 여행지 · 하카타/텐진/유후인', keywords: '일본 후쿠오카 fukuoka', lat: 33.5902, lon: 130.4017 },
+      { official: '프랑스 파리', core: '파리', badge: '해외 도시', desc: '프랑스 수도 · 에펠탑/루브르/몽마르트르', keywords: '프랑스 파리 paris', lat: 48.8566, lon: 2.3522 },
+      { official: '영국 런던', core: '런던', badge: '해외 도시', desc: '영국 수도 · 빅벤/대영박물관/소호', keywords: '영국 런던 london', lat: 51.5072, lon: -0.1276 },
+      { official: '태국 방콕', core: '방콕', badge: '해외 도시', desc: '태국 수도 · 왓아룬/카오산로드/시암', keywords: '태국 방콕 bangkok', lat: 13.7563, lon: 100.5018 },
+      { official: '베트남 다낭', core: '다낭', badge: '해외 도시', desc: '베트남 중부 휴양지 · 미케비치/바나힐/호이안', keywords: '베트남 다낭 danang 호이안', lat: 16.0544, lon: 108.2022 }
     ];
 
     const LOCAL_PLACES_DB = [
@@ -2432,6 +2430,8 @@
         memberIds: Array.isArray(row.member_ids) ? row.member_ids : [],
         title: row.title,
         city: row.city,
+        cityLat: typeof row.city_lat === 'number' ? row.city_lat : null,
+        cityLon: typeof row.city_lon === 'number' ? row.city_lon : null,
         start: row.start_date,
         end: row.end_date,
         people: row.people,
@@ -2694,6 +2694,13 @@
     async function syncTripToSupabase(trip) {
       if (!trip) return;
       normalizeTripOwnership(trip);
+      if (typeof trip.cityLat !== 'number' || typeof trip.cityLon !== 'number') {
+        const resolvedCity = await resolveCityCoordinates(trip.city);
+        if (resolvedCity) {
+          trip.cityLat = resolvedCity.lat;
+          trip.cityLon = resolvedCity.lon;
+        }
+      }
       try {
         await sbRestFetch('tripic_trips?on_conflict=id', {
           method: 'POST',
@@ -2705,6 +2712,8 @@
             members: trip.members,
             title: trip.title,
             city: trip.city,
+            city_lat: typeof trip.cityLat === 'number' ? trip.cityLat : null,
+            city_lon: typeof trip.cityLon === 'number' ? trip.cityLon : null,
             start_date: trip.start,
             end_date: trip.end,
             people: trip.people,
@@ -3133,11 +3142,15 @@
               const deduped = [];
               parts.forEach(p => { if (!deduped.includes(p)) deduped.push(p); });
               const official = deduped.join(' ') || (item.name && item.name.trim()) || item.display_name.split(',')[0].trim();
+              const parsedLat = parseFloat(item.lat);
+              const parsedLon = parseFloat(item.lon);
               return {
                 official,
                 core: getCityCoreKeyword(official),
                 badge: '행정구역',
-                desc: item.display_name || official
+                desc: item.display_name || official,
+                lat: !isNaN(parsedLat) ? parsedLat : null,
+                lon: !isNaN(parsedLon) ? parsedLon : null
               };
             })
             .filter(r => r.official && r.official.length >= 2);
@@ -3191,10 +3204,53 @@
       listEl.classList.add('open');
     }
 
-    function selectCityAcItem(idx) {
+    async function resolveCityCoordinates(cityQuery, fallbackCoords = null) {
+      const queryText = (cityQuery || '').trim();
+      if (!queryText) return fallbackCoords;
+
+      const dbHit = OFFICIAL_REGIONS_DB.find(
+        r => r.official.replace(/\s+/g, '') === queryText.replace(/\s+/g, '')
+      );
+      if (dbHit && typeof dbHit.lat === 'number' && typeof dbHit.lon === 'number') {
+        return { lat: dbHit.lat, lon: dbHit.lon };
+      }
+
+      const key = kakaoMapState.appKey || loadKakaoAppKey();
+      if (key && !kakaoMapState.sdkLoaded) {
+        try {
+          await loadKakaoMapsSdk(key);
+        } catch (e) {}
+      }
+
+      const kakaoCoords = await geocodeWithKakaoServices(queryText);
+      if (kakaoCoords && typeof kakaoCoords.lat === 'number' && typeof kakaoCoords.lon === 'number') {
+        return { lat: kakaoCoords.lat, lon: kakaoCoords.lon };
+      }
+
+      if (fallbackCoords && typeof fallbackCoords.lat === 'number' && typeof fallbackCoords.lon === 'number') {
+        return fallbackCoords;
+      }
+
+      try {
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&accept-language=ko&limit=1&q=${encodeURIComponent(queryText)}`;
+        const res = await fetch(nomUrl, { headers: { 'Accept': 'application/json' } });
+        const data = res.ok ? await res.json() : [];
+        if (Array.isArray(data) && data[0]) {
+          const lat = parseFloat(data[0].lat);
+          const lon = parseFloat(data[0].lon);
+          if (!isNaN(lat) && !isNaN(lon)) {
+            return { lat, lon };
+          }
+        }
+      } catch (e) {}
+
+      return null;
+    }
+
+    async function selectCityAcItem(idx) {
       const picked = cityAcResults[idx];
       if (!picked) return;
-      selectedVerifiedCity = picked;
+      selectedVerifiedCity = { ...picked };
 
       const cityInp = document.getElementById('inpCity');
       const listEl = document.getElementById('cityAcList');
@@ -3207,6 +3263,17 @@
         pillEl.classList.add('show');
       }
       showToast(`여행지가 '${picked.official}'(으)로 지정되었습니다.`);
+
+      const coords = await resolveCityCoordinates(
+        picked.official,
+        typeof picked.lat === 'number' && typeof picked.lon === 'number'
+          ? { lat: picked.lat, lon: picked.lon }
+          : null
+      );
+      if (coords && selectedVerifiedCity && selectedVerifiedCity.official === picked.official) {
+        selectedVerifiedCity.lat = coords.lat;
+        selectedVerifiedCity.lon = coords.lon;
+      }
     }
 
     function setCreateMode(mode) {
@@ -3226,14 +3293,14 @@
       return state.trips.find(t => t.id === state.activeTripId) || null;
     }
 
-    function createTrip() {
+    async function createTrip() {
       const rawCity = (document.getElementById('inpCity').value || '').trim();
       const matchedDbRegion = OFFICIAL_REGIONS_DB.find(
         r => r.official.replace(/\s+/g, '') === rawCity.replace(/\s+/g, '')
       );
 
       if (!selectedVerifiedCity && matchedDbRegion) {
-        selectedVerifiedCity = matchedDbRegion;
+        selectedVerifiedCity = { ...matchedDbRegion };
       }
 
       if (!rawCity || !selectedVerifiedCity) {
@@ -3248,13 +3315,19 @@
 
       const city = selectedVerifiedCity.official;
       const coreCity = selectedVerifiedCity.core || getCityCoreKeyword(city);
+      const fallbackCityCoords =
+        typeof selectedVerifiedCity.lat === 'number' && typeof selectedVerifiedCity.lon === 'number'
+          ? { lat: selectedVerifiedCity.lat, lon: selectedVerifiedCity.lon }
+          : null;
+      const resolvedCityCoords = await resolveCityCoordinates(city, fallbackCityCoords);
+
       const titleInput = (document.getElementById('inpTitle').value || '').trim();
       const start = document.getElementById('inpStart').value || new Date().toISOString().slice(0, 10);
       const end = document.getElementById('inpEnd').value || start;
       const people = document.getElementById('inpPeople').value;
 
-      const d1 = new Date(start);
-      const d2 = new Date(end);
+      const d1 = parseIsoLocal(start);
+      const d2 = parseIsoLocal(end);
       let dayCount = Math.max(1, Math.min(10, Math.round((d2 - d1) / 86400000) + 1));
       if (isNaN(dayCount)) dayCount = 2;
 
@@ -3293,6 +3366,8 @@
         memberIds: [ownerId],
         title: titleInput || `${coreCity} ${dayCount === 1 ? '당일치기' : (dayCount - 1) + '박 ' + dayCount + '일'} 여행`,
         city,
+        cityLat: resolvedCityCoords ? resolvedCityCoords.lat : null,
+        cityLon: resolvedCityCoords ? resolvedCityCoords.lon : null,
         start,
         end,
         people,
@@ -3307,7 +3382,7 @@
       state.activeTripId = newTrip.id;
       state.activeDay = 1;
       saveState();
-      syncTripToSupabase(newTrip);
+      await syncTripToSupabase(newTrip);
       resetCreateFormInputs();
       showToast(state.createMode === 'manual' ? '빈 일정표가 생성되었습니다.' : 'AI 맞춤 일정이 생성되었어요!');
       switchTab('route');
@@ -5181,7 +5256,7 @@
         persistSavedUserId(newUser.userId);
         loadScopedAccountData(newUser);
         saveState();
-        initSupabaseClient();
+        await initSupabaseClient();
         renderAccountTab();
         ingestIncomingNotification({
           id: 'notif_welcome_' + Date.now(),
@@ -5220,7 +5295,7 @@
         persistSavedUserId(saveIdChecked ? found.userId : '');
         loadScopedAccountData(found);
         saveState();
-        initSupabaseClient();
+        await initSupabaseClient();
         renderAccountTab();
         showToast(`${found.nickname}님의 개인 일정을 불러왔습니다.`);
       }
@@ -5237,14 +5312,14 @@
       `);
     }
 
-    function logout() {
+    async function logout() {
       const idToKeep = savedUserIdPref;
       loadScopedAccountData(null);
       if (idToKeep) {
         persistSavedUserId(idToKeep);
       }
       saveState();
-      initSupabaseClient();
+      await initSupabaseClient();
       closeModal();
       renderAccountTab();
       showToast('로그아웃되었습니다.');
@@ -5281,41 +5356,55 @@
           persistSavedUserId('');
         }
         loadScopedAccountData(null);
-        state.users = updatedUsers;
       }
       saveState();
-      initSupabaseClient();
+      await initSupabaseClient();
       closeModal();
       renderAccountTab();
-      showToast('계정 탈퇴가 완료되었습니다.');
+      showToast('계정이 탈퇴 처리되었습니다.');
+    }
+
+    function simulateIncomingInvite() {
+      const sampleTrip = {
+        id: 'trip_invited_' + Date.now(),
+        ownerId: 'demo_host_minji',
+        memberIds: ['demo_host_minji'],
+        title: '강릉 바다 & 커피 1박 2일',
+        city: '강원특별자치도 강릉시',
+        cityLat: 37.7519,
+        cityLon: 128.8761,
+        start: '2026-12-05',
+        end: '2026-12-06',
+        people: '2명 (커플/친구)',
+        mode: 'manual',
+        members: ['민지(K4P2)'],
+        days: {
+          1: [
+            { id: 'sp_demo_1', name: '강릉역 (KTX)', cat: '교통/역', time: '10:30', duration: '30분', desc: '강원특별자치도 강릉시 용지로 176', address: '강원특별자치도 강릉시 용지로 176', lat: 37.7638, lon: 128.9016, memo: '' },
+            { id: 'sp_demo_2', name: '강릉 안목해변 커피거리', cat: '감성 카페', time: '12:00', duration: '2시간', desc: '강원특별자치도 강릉시 창해로14번길 20-1', address: '강원특별자치도 강릉시 창해로14번길 20-1', lat: 37.7731, lon: 128.9472, memo: '오션뷰 루프탑 카페' }
+          ],
+          2: []
+        }
+      };
+
+      ingestIncomingNotification({
+        id: 'notif_invite_' + Date.now(),
+        type: 'invite',
+        title: '민지(K4P2)님의 여행 동행 초대',
+        message: "'강릉 바다 & 커피 1박 2일' 일정에 동행자로 초대했습니다.",
+        senderId: 'demo_host_minji',
+        senderName: '민지(K4P2)',
+        senderCode: 'K4P2',
+        tripPayload: sampleTrip,
+        status: 'pending',
+        read: false
+      }, true);
     }
 
     function updateHeaderPill() {
       const pill = document.getElementById('headerUserPill');
-      if (pill) {
-        pill.textContent = state.currentUser ? state.currentUser.nickname : '게스트';
-      }
-    }
-
-    function copyText(txt) {
-      fallbackCopyText(txt);
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        navigator.clipboard.writeText(txt).catch(() => {});
-      }
-      showToast(`초대 코드 [${txt}] 복사 완료.`);
-    }
-
-    function fallbackCopyText(txt) {
-      try {
-        const ta = document.createElement('textarea');
-        ta.value = txt;
-        ta.style.position = 'fixed';
-        ta.style.opacity = '0';
-        document.body.appendChild(ta);
-        ta.select();
-        document.execCommand('copy');
-        document.body.removeChild(ta);
-      } catch (e) {}
+      if (!pill) return;
+      pill.textContent = state.currentUser ? `${state.currentUser.nickname} · ${state.currentUser.code}` : `게스트 · ${state.guestCode}`;
     }
 
     function openModal(html) {
@@ -5327,41 +5416,29 @@
       document.getElementById('modalBackdrop').classList.remove('open');
     }
 
+    function copyText(txt) {
+      if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
+      showToast(`코드 [${txt}]가 복사되었습니다.`);
+    }
+
     function escapeHtml(str) {
-      return String(str || '').replace(/[&<>"']/g, m => ({
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#39;'
-      }[m]));
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    function initApp() {
-      if (window._appInitialized) return;
-      window._appInitialized = true;
+    window.addEventListener('DOMContentLoaded', async () => {
       kakaoMapState.appKey = loadKakaoAppKey();
-      window._splashTimer = setTimeout(hideSplash, 1600);
-      try {
-        loadState();
-        resetCreateFormInputs();
-        updateHeaderPill();
-        updateBellBadge();
-        renderRouteTab();
-        initSupabaseClient().catch(() => {});
-      } catch (err) {
-        console.error('Initialization error:', err);
-      }
-    }
-
-    if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', initApp);
-    } else {
-      initApp();
-    }
-    window.addEventListener('load', () => {
-      initApp();
-      setTimeout(hideSplash, 1600);
+      loadState();
+      resetCreateFormInputs();
+      updateHeaderPill();
+      updateBellBadge();
+      renderRouteTab();
+      await initSupabaseClient();
+      renderRouteTab();
+      window._splashTimer = setTimeout(hideSplash, 1950);
     });
   </script>
 </body>
