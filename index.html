@@ -32,6 +32,19 @@
       overflow-x: hidden;
     }
 
+    /* 마우스 드래그 시 텍스트 선택(하이라이트) 방지 — 입력칸은 제외 */
+    body {
+      -webkit-user-select: none;
+      user-select: none;
+      -webkit-touch-callout: none;
+    }
+
+    input, textarea, select, [contenteditable="true"] {
+      -webkit-user-select: text;
+      user-select: text;
+      -webkit-touch-callout: default;
+    }
+
     body {
       font-family: -apple-system, BlinkMacSystemFont, "Pretendard", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
       background: #ECEBE4;
@@ -813,6 +826,76 @@
       font-weight: 600;
     }
 
+    /* 주소·메모 줄: 번호 아래부터 카드 오른쪽 끝까지 사용 (복사 버튼 우측 정렬) */
+    .stop-extra {
+      padding-left: 37px;
+    }
+
+    .stop-extra .stop-addr .addr-copy-btn {
+      margin-left: auto;
+    }
+
+    .stop-addr .addr-text {
+      flex: 1;
+      min-width: 0;
+      word-break: keep-all;
+    }
+
+    .addr-copy-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      margin-left: 4px;
+      padding: 3px 8px;
+      border-radius: 99px;
+      border: 1px solid var(--sage-dark);
+      background: var(--sage);
+      color: var(--green);
+      font-size: 11px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+
+    .addr-copy-btn:hover {
+      background: var(--sage-dark);
+    }
+
+    .addr-copy-btn:active {
+      transform: scale(0.94);
+    }
+
+    /* Drag Handle (순서 이동 손잡이) */
+    .drag-handle {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: grab;
+      touch-action: none;
+      transition: background 0.15s ease, color 0.15s ease;
+    }
+
+    .drag-handle:hover {
+      background: var(--sage);
+      color: var(--green);
+    }
+
+    .drag-handle:active {
+      cursor: grabbing;
+      background: var(--sage);
+      color: var(--green);
+      border-color: var(--green);
+    }
+
     .stop-memo-preview {
       margin-top: 8px;
       background: var(--bg);
@@ -994,7 +1077,7 @@
       border: 1.5px solid var(--green);
       border-radius: 14px;
       box-shadow: 0 10px 26px rgba(30, 36, 33, 0.12);
-      max-height: 220px;
+      max-height: 300px;
       overflow-y: auto;
       display: none;
     }
@@ -1060,6 +1143,56 @@
       padding: 2px 7px;
       border-radius: 99px;
       flex-shrink: 0;
+    }
+
+    .ac-badge-kakao {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #191919;
+      background: #FEE500;
+      padding: 2px 7px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .ac-section-head {
+      position: sticky;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #5C4A00;
+      background: #FFF8D6;
+      border-top: 1.5px solid #F2E3A0;
+      border-bottom: 1px solid #F2E3A0;
+    }
+
+    .ac-section-head.osm {
+      color: var(--muted);
+      background: var(--bg);
+      border-top-color: var(--border);
+      border-bottom-color: var(--border);
+    }
+
+    .ac-badge-osm {
+      font-size: 10.5px;
+      font-weight: 800;
+      color: #55625B;
+      background: #ECEEEB;
+      padding: 2px 7px;
+      border-radius: 99px;
+      flex-shrink: 0;
+    }
+
+    .ac-empty-note {
+      padding: 10px 12px;
+      font-size: 12px;
+      color: var(--muted);
+      border-bottom: 1px solid var(--border);
     }
 
     .ac-addr {
@@ -1491,6 +1624,65 @@
       opacity: 1;
       transform: translateX(-50%) translateY(0);
     }
+
+    /* Copy Notification Card */
+    #copyNotice {
+      position: fixed;
+      bottom: 88px;
+      left: 50%;
+      transform: translateX(-50%) translateY(18px) scale(0.98);
+      width: calc(100% - 32px);
+      max-width: 408px;
+      background: var(--green);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 12px 14px;
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      box-shadow: 0 14px 32px rgba(35, 68, 56, 0.32);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      opacity: 0;
+      pointer-events: none;
+      transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+      z-index: 320;
+    }
+
+    #copyNotice.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    .copy-notice-ico {
+      width: 34px;
+      height: 34px;
+      border-radius: 50%;
+      background: #FFFFFF;
+      color: var(--emerald);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .copy-notice-body {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .copy-notice-title {
+      font-size: 13.5px;
+      font-weight: 800;
+      margin-bottom: 2px;
+    }
+
+    .copy-notice-desc {
+      font-size: 12px;
+      color: rgba(255, 255, 255, 0.85);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
   </style>
 </head>
 <body>
@@ -1727,6 +1919,17 @@
   <!-- Toast -->
   <div id="toast"></div>
 
+  <!-- Copy Notification -->
+  <div id="copyNotice" role="status" aria-live="polite">
+    <div class="copy-notice-ico">
+      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    <div class="copy-notice-body">
+      <div class="copy-notice-title" id="copyNoticeTitle">주소가 복사되었어요</div>
+      <div class="copy-notice-desc" id="copyNoticeDesc"></div>
+    </div>
+  </div>
+
   <script>
     const SESSION_KEY = 'tripic_session_v2';
     const SAVED_USER_ID_KEY = 'tripic_saved_userid_v2';
@@ -1780,6 +1983,8 @@
       sdkLoaded: false,
       sdkLoadingPromise: null,
       mapInstance: null,
+      mapContainerEl: null,
+      renderSeq: 0,
       overlays: [],
       polyline: null,
       lastError: ''
@@ -1802,6 +2007,7 @@
     let acResults = [];
     let acDebounceTimer = null;
     let acFetchController = null;
+    let placeSearchSeq = 0;
 
     let pressTimer = null;
     let authMode = 'login';
@@ -1825,7 +2031,9 @@
       checkSm: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
       user: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21a8 8 0 0 0-16 0"/><circle cx="12" cy="8" r="4"/></svg>`,
       bell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
-      cloud: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`
+      cloud: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
+      copySm: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
+      grip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>`
     };
 
     const OFFICIAL_REGIONS_DB = [
@@ -2389,7 +2597,10 @@
       const sdkOk = await ensureSupabaseSdkLoaded();
       if (sdkOk && window.supabase && typeof window.supabase.createClient === 'function') {
         try {
-          supabaseClient = window.supabase.createClient(baseUrl, apiKey);
+          // 클라이언트는 한 번만 생성하고 재사용 (중복 생성 시 Multiple GoTrueClient 경고 발생)
+          if (!supabaseClient) {
+            supabaseClient = window.supabase.createClient(baseUrl, apiKey);
+          }
           subscribeToSupabaseRealtime();
           supabaseConnState.realtimeOk = true;
         } catch (e) {
@@ -3503,22 +3714,26 @@
       } else {
         bodyHtml = `
           <div class="hint-bar">
-            <span>${editable ? '카드를 드래그하거나 1초 길게 눌러 순서 이동' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
+            <span>${editable ? '오른쪽 ⠿ 아이콘을 잡고 끌어서 순서 이동' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
             <span>${stops.length}곳</span>
           </div>
           ${stops.map((s, idx) => `
-            <div class="stop-card ${editable ? 'draggable-stop' : ''}" data-stop-idx="${idx}"
-                 ${editable ? `draggable="true" onpointerdown="startPress(event, ${idx})" onpointerup="cancelPress()" onpointerleave="cancelPress()" onpointercancel="cancelPress()"` : ''}>
+            <div class="stop-card" data-stop-idx="${idx}" ${editable ? 'draggable="false"' : ''}>
               <div class="stop-top">
                 <div class="stop-num">${idx + 1}</div>
                 <div class="stop-info">
-                  <div class="stop-cat">${escapeHtml(s.cat)} · ${escapeHtml(s.time)} (${escapeHtml(s.duration)})</div>
+                  <div class="stop-cat">${escapeHtml(formatStopTimeLine(s))}</div>
                   <div class="stop-title">${escapeHtml(s.name)}</div>
-                  <div class="stop-meta">${escapeHtml(s.desc || '')}</div>
-                  ${s.address ? `<div class="stop-addr">${ICONS.pinSm} <span>${escapeHtml(s.address)}</span></div>` : ''}
+                  ${s.desc && s.desc.replace(/\s+/g, '') !== (s.address || '').replace(/\s+/g, '') ? `<div class="stop-meta">${escapeHtml(s.desc)}</div>` : ''}
+                </div>
+                ${editable ? `<span class="drag-handle" role="button" aria-label="끌어서 순서 이동" title="끌어서 순서 이동">${ICONS.grip}</span>` : ''}
+              </div>
+              ${s.address || s.memo ? `
+                <div class="stop-extra">
+                  ${s.address ? `<div class="stop-addr">${ICONS.pinSm} <span class="addr-text">${escapeHtml(s.address)}</span><button type="button" class="addr-copy-btn" aria-label="주소 복사" onclick="copyStopAddress(${idx})">${ICONS.copySm}<span>복사</span></button></div>` : ''}
                   ${s.memo ? `<div class="stop-memo-preview">${escapeHtml(s.memo)}</div>` : ''}
                 </div>
-              </div>
+              ` : ''}
               <div class="stop-actions">
                 <button type="button" class="mini-act" onclick="openDetailModal(${idx})">${editable ? '상세 · 메모' : '상세 보기'}</button>
                 ${editable ? `
@@ -3563,6 +3778,17 @@
       const cards = Array.from(container.querySelectorAll('.stop-card[data-stop-idx]'));
 
       cards.forEach(card => {
+        // 마우스: 드래그 아이콘을 잡았을 때만 카드 드래그 허용
+        const dragHandle = card.querySelector('.drag-handle');
+        if (dragHandle) {
+          dragHandle.addEventListener('pointerdown', e => {
+            if (e.pointerType === 'mouse') card.setAttribute('draggable', 'true');
+          });
+          dragHandle.addEventListener('pointerup', () => {
+            if (draggedStopIdx === null) card.setAttribute('draggable', 'false');
+          });
+        }
+
         card.addEventListener('dragstart', e => {
           cancelPress();
           draggedStopIdx = Number(card.getAttribute('data-stop-idx'));
@@ -3575,6 +3801,7 @@
 
         card.addEventListener('dragend', () => {
           draggedStopIdx = null;
+          card.setAttribute('draggable', 'false');
           cards.forEach(c => c.classList.remove('dragging', 'drag-over-top', 'drag-over-bottom'));
         });
 
@@ -3608,7 +3835,7 @@
       let touchDragIdx = null;
       let touchHoverIdx = null;
       cards.forEach(card => {
-        const handle = card.querySelector('.stop-num');
+        const handle = card.querySelector('.drag-handle');
         if (!handle) return;
         handle.addEventListener('touchstart', e => {
           e.stopPropagation();
@@ -4054,27 +4281,13 @@
                  onfocus="handlePlaceSearchInput(this.value)" />
           <div class="ac-list" id="placeAcList"></div>
         </div>
-        <div class="row-2">
-          <div class="field">
-            <label>카테고리</label>
-            <select id="newStopCat">
-              <option value="맛집 탐방">맛집 탐방</option>
-              <option value="감성 카페">감성 카페</option>
-              <option value="명소/산책">명소/산책</option>
-              <option value="쇼핑/소품샵">쇼핑/소품샵</option>
-              <option value="교통/역">교통/역</option>
-              <option value="숙소/휴식">숙소/휴식</option>
-            </select>
-          </div>
-          <div class="field">
-            <label>방문 시간</label>
-            <input class="input" id="newStopTime" value="14:00" />
-          </div>
-        </div>
         <div class="field">
           <label>상세 주소 / 메모 설명</label>
           <input class="input" id="newStopDesc" placeholder="검색 결과 선택 시 실제 주소가 자동 입력됩니다" />
         </div>
+        <p style="font-size:11.5px;color:var(--muted);line-height:1.45;margin:-4px 2px 0;">
+          카테고리는 선택한 장소에 맞춰 자동 저장되며, 방문 시간은 추가 후 '상세 · 메모'에서 입력할 수 있어요.
+        </p>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
           <button type="button" class="btn btn-primary" onclick="addStop()">추가하기</button>
@@ -4111,10 +4324,14 @@
 
     function handlePlaceSearchInput(rawVal) {
       const q = (rawVal || '').trim();
+      const searchSeq = ++placeSearchSeq;
+      const isStaleSearch = () => searchSeq !== placeSearchSeq;
       const listEl = document.getElementById('placeAcList');
       if (!listEl) return;
 
       if (!q) {
+        clearTimeout(acDebounceTimer);
+        if (acFetchController) acFetchController.abort();
         listEl.classList.remove('open');
         listEl.innerHTML = '';
         return;
@@ -4130,14 +4347,16 @@
       const tokens = q.toLowerCase().split(/\s+/).filter(Boolean);
       const compactQuery = q.replace(/\s+/g, '');
 
+      // 1) 자체 장소 목록: 입력 즉시 표시
       const localMatches = LOCAL_PLACES_DB.filter(item => {
         const hay = `${item.name} ${item.address} ${item.cat} ${item.keywords || ''}`.toLowerCase();
         const hayCompact = hay.replace(/\s+/g, '');
         return tokens.every(tk => hay.includes(tk)) || hayCompact.includes(compactQuery.toLowerCase());
       });
+      const localSorted = sortByDestinationPriority(localMatches, activeCity).map(it => ({ ...it, source: 'local' }));
 
-      acResults = sortByDestinationPriority(localMatches, activeCity);
-      renderAcDropdown(acResults, true, activeCity);
+      acResults = localSorted;
+      renderAcDropdown(acResults, true, activeCity, { kakaoPending: true });
 
       clearTimeout(acDebounceTimer);
       if (acFetchController) {
@@ -4145,141 +4364,409 @@
       }
 
       acDebounceTimer = setTimeout(async () => {
+        acFetchController = new AbortController();
+        const signal = acFetchController.signal;
+        let kakaoItems = [];
+        let kakaoError = '';
+        let kakaoNote = '';
+        renderAcDropdown(acResults, false, activeCity, { kakaoPending: true });
+
         try {
-          acFetchController = new AbortController();
-          const signal = acFetchController.signal;
-
-          const queryVariants = [];
-          const scopeCity = coreCity || activeCity;
-          if (scopeCity && !q.toLowerCase().includes(scopeCity.toLowerCase())) {
-            queryVariants.push(`${scopeCity} ${q}`);
+          // 2) 카카오 로컬 REST API (Supabase Edge Function 경유) — 결과 0건이면 검색어 변형으로 재시도
+          const variants = [q, ...buildPlaceQueryVariants(q, coreCity)];
+          let restFailure = null;
+          for (const variant of variants) {
+            let items = [];
+            try {
+              items = await searchKakaoLocalRest(variant, trip, signal);
+            } catch (e) {
+              if (e && e.name === 'AbortError') return;
+              restFailure = e;
+              break;
+            }
+            if (isStaleSearch()) return;
+            if (items.length) {
+              kakaoItems = items;
+              if (variant !== q) kakaoNote = `'${variant}'(으)로 다시 찾은 결과입니다.`;
+              break;
+            }
           }
-          queryVariants.push(q);
-          if (compactQuery && compactQuery !== q) {
-            queryVariants.push(compactQuery);
+
+          // REST 연결 실패 시 카카오 지도 SDK 검색으로 대체
+          if (restFailure) {
+            kakaoError = `REST 검색 연결 실패: ${restFailure.message || '응답 없음'}`;
+            const sdkRes = await searchKakaoPlaces(q, trip);
+            if (isStaleSearch()) return;
+            if (sdkRes.items.length) {
+              kakaoItems = sdkRes.items;
+              kakaoNote = 'REST 연결 실패로 카카오 지도 SDK 검색 결과를 표시합니다.';
+              kakaoError = '';
+            } else if (sdkRes.error) {
+              kakaoError += ` · SDK: ${sdkRes.error}`;
+            }
           }
 
-          const fetchPromises = [];
+          kakaoItems = dedupeAgainst(kakaoItems, localSorted).slice(0, 15);
+          acResults = [...localSorted, ...kakaoItems];
 
-          queryVariants.forEach(variant => {
-            const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=10&q=${encodeURIComponent(variant)}`;
-            fetchPromises.push(
-              fetch(nomUrl, { signal, headers: { 'Accept': 'application/json' } })
-                .then(r => (r.ok ? r.json() : []))
-                .then(data => (Array.isArray(data) ? data : []).map(item => {
-                  const addr = formatNominatimAddress(item);
-                  const primaryName = (item.name && item.name.trim())
-                    ? item.name.trim()
-                    : (addr || item.display_name.split(',')[0].trim());
-                  return {
-                    name: primaryName,
-                    cat: inferPlaceCategory(primaryName, item.category || item.class, item.type),
-                    address: addr || item.display_name,
-                    lat: parseFloat(item.lat),
-                    lon: parseFloat(item.lon)
-                  };
-                }))
-                .catch(() => [])
-            );
-          });
+          if (kakaoItems.length) {
+            renderAcDropdown(acResults, false, activeCity, { kakaoDone: true, kakaoNote });
+            return;
+          }
 
-          queryVariants.forEach(variant => {
-            const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(variant)}&limit=10`;
-            fetchPromises.push(
-              fetch(photonUrl, { signal, headers: { 'Accept': 'application/json' } })
-                .then(r => (r.ok ? r.json() : { features: [] }))
-                .then(geo => {
-                  const feats = Array.isArray(geo.features) ? geo.features : [];
-                  return feats
-                    .filter(f => {
-                      const p = f.properties || {};
-                      return p.countrycode === 'KR' || /[가-힣]/.test(`${p.name || ''} ${p.city || ''} ${p.state || ''}`);
-                    })
-                    .map(f => {
-                      const p = f.properties || {};
-                      const coords = (f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [null, null];
-                      const addr = formatPhotonAddress(p);
-                      const primaryName = (p.name && p.name.trim()) ? p.name.trim() : (addr || q);
-                      return {
-                        name: primaryName,
-                        cat: inferPlaceCategory(primaryName, p.osm_key, p.osm_value),
-                        address: addr || primaryName,
-                        lat: typeof coords[1] === 'number' ? coords[1] : null,
-                        lon: typeof coords[0] === 'number' ? coords[0] : null
-                      };
-                    });
-                })
-                .catch(() => [])
-            );
-          });
+          // 3) 카카오 결과가 없을 때만 OpenStreetMap 보조 검색
+          renderAcDropdown(acResults, false, activeCity, { kakaoDone: true, kakaoError, osmPending: true });
+          const osmItems = await fetchOsmPlaceResults(q, coreCity || activeCity, tokens, compactQuery, signal);
+          if (isStaleSearch()) return;
 
-          const batches = await Promise.all(fetchPromises);
-          const remoteAll = batches.flat();
-
-          const filteredRemote = remoteAll.filter(rm => {
-            if (!rm.name) return false;
-            const hay = `${rm.name} ${rm.address}`.toLowerCase();
-            const hayCompact = hay.replace(/\s+/g, '');
-            return tokens.every(tk => hay.includes(tk)) || hayCompact.includes(compactQuery.toLowerCase());
-          });
-
-          const merged = [...localMatches];
-          filteredRemote.forEach(rm => {
-            const normName = rm.name.replace(/\s+/g, '').toLowerCase();
-            const isDup = merged.some(m => {
-              const mNorm = m.name.replace(/\s+/g, '').toLowerCase();
-              const closeCoord = (typeof m.lat === 'number' && typeof rm.lat === 'number')
-                ? (Math.abs(m.lat - rm.lat) < 0.0015 && Math.abs(m.lon - rm.lon) < 0.0015)
-                : false;
-              return mNorm === normName || (closeCoord && mNorm.includes(normName));
-            });
-            if (!isDup) merged.push(rm);
-          });
-
-          acResults = sortByDestinationPriority(merged, activeCity).slice(0, 12);
-          renderAcDropdown(acResults, false, activeCity);
+          const osmFiltered = dedupeAgainst(osmItems, localSorted).slice(0, 10);
+          acResults = [...localSorted, ...osmFiltered];
+          renderAcDropdown(acResults, false, activeCity, { kakaoDone: true, kakaoError, osmDone: true });
         } catch (err) {
-          if (err.name !== 'AbortError') {
-            renderAcDropdown(acResults, false, activeCity);
-          }
+          if (err && err.name === 'AbortError') return;
+          if (isStaleSearch()) return;
+          renderAcDropdown(acResults, false, activeCity, { kakaoDone: true, kakaoError: kakaoError || (err && err.message) || '검색 오류' });
         }
-      }, 240);
+      }, 250);
     }
 
-    function renderAcDropdown(items, isSearching, activeCity) {
+    // 이름이 같고 좌표가 가까운 결과는 중복으로 보고 제거
+    function dedupeAgainst(items, baseList) {
+      const out = [];
+      items.forEach(it => {
+        const nNorm = (it.name || '').replace(/\s+/g, '').toLowerCase();
+        const isDup = [...baseList, ...out].some(m => {
+          const mNorm = (m.name || '').replace(/\s+/g, '').toLowerCase();
+          if (mNorm !== nNorm) return false;
+          if (typeof m.lat !== 'number' || typeof it.lat !== 'number') return true;
+          return Math.abs(m.lat - it.lat) < 0.0015 && Math.abs(m.lon - it.lon) < 0.0015;
+        });
+        if (!isDup) out.push(it);
+      });
+      return out;
+    }
+
+    const PLACE_NAME_SUFFIXES = [
+      '선물가게', '기념품가게', '기념품샵', '기념품점', '소품샵', '편집샵',
+      '카페', '커피', '베이커리', '빵집', '디저트', '식당', '맛집',
+      '게스트하우스', '펜션', '호텔', '리조트', '시장', '공원',
+      '해수욕장', '해변', '박물관', '미술관', '전시관', '본점'
+    ].sort((a, b) => b.length - a.length);
+
+    // 0건일 때 재시도할 검색어 변형 (예: 무코야선물가게 → 무코야 선물가게 → 무코야 → 제주 무코야선물가게)
+    function buildPlaceQueryVariants(q, coreCity) {
+      const compact = q.replace(/\s+/g, '');
+      const out = [];
+      const suffix = PLACE_NAME_SUFFIXES.find(s => compact.endsWith(s) && compact.length > s.length + 1);
+      if (suffix) {
+        const base = compact.slice(0, -suffix.length);
+        out.push(`${base} ${suffix}`);
+        out.push(base);
+      }
+      if (compact !== q) out.push(compact);
+      if (coreCity && !q.includes(coreCity)) out.push(`${coreCity} ${q}`);
+      return Array.from(new Set(out)).filter(v => v && v !== q);
+    }
+
+    const KAKAO_LOCAL_SEARCH_FN = 'dynamic-service';
+
+    // 카카오 로컬 REST API 검색 (REST 키는 Supabase Edge Function에만 보관)
+    async function searchKakaoLocalRest(query, trip, signal) {
+      const baseUrl = normalizeSupabaseUrl(supabaseConfig.url);
+      const apiKey = (supabaseConfig.anonKey || '').trim();
+      const params = new URLSearchParams({ query, size: '15' });
+      if (trip && typeof trip.cityLat === 'number' && typeof trip.cityLon === 'number') {
+        params.set('x', String(trip.cityLon));
+        params.set('y', String(trip.cityLat));
+      }
+      const headers = { 'apikey': apiKey };
+      if (apiKey && !apiKey.startsWith('sb_publishable_')) {
+        headers['Authorization'] = `Bearer ${apiKey}`;
+      }
+
+      const res = await fetch(`${baseUrl}/functions/v1/${KAKAO_LOCAL_SEARCH_FN}?${params.toString()}`, { signal, headers });
+      let data = null;
+      try {
+        data = await res.json();
+      } catch (e) {}
+      if (!res.ok) {
+        const err = new Error((data && (data.error || data.message)) || `HTTP ${res.status}`);
+        err.status = res.status;
+        throw err;
+      }
+
+      const toNum = v => {
+        const n = parseFloat(v);
+        return isNaN(n) ? null : n;
+      };
+
+      const addressItems = (Array.isArray(data && data.addresses) ? data.addresses : []).map(a => ({
+        name: a.name || a.road_address || a.address || '',
+        cat: '명소/산책',
+        address: a.road_address || a.address || '',
+        lat: toNum(a.lat),
+        lon: toNum(a.lon),
+        source: 'kakao'
+      }));
+
+      const placeItems = (Array.isArray(data && data.places) ? data.places : []).map(p => ({
+        name: p.name || '',
+        cat: KAKAO_CATEGORY_MAP[p.category_group_code] || inferPlaceCategory(p.name || '', p.category_name || '', ''),
+        address: p.road_address || p.address || '',
+        lat: toNum(p.lat),
+        lon: toNum(p.lon),
+        source: 'kakao'
+      }));
+
+      return dedupeAgainst([...addressItems, ...placeItems], [])
+        .filter(it => it.name && typeof it.lat === 'number' && typeof it.lon === 'number');
+    }
+
+    // OpenStreetMap(Nominatim + Photon) 보조 검색 — 카카오 결과가 없을 때만 사용
+    async function fetchOsmPlaceResults(q, scopeCity, tokens, compactQuery, signal) {
+      const queryVariants = [];
+      if (scopeCity && !q.toLowerCase().includes(scopeCity.toLowerCase())) {
+        queryVariants.push(`${scopeCity} ${q}`);
+      }
+      queryVariants.push(q);
+      if (compactQuery && compactQuery !== q) {
+        queryVariants.push(compactQuery);
+      }
+
+      const fetchPromises = [];
+
+      queryVariants.forEach(variant => {
+        const nomUrl = `https://nominatim.openstreetmap.org/search?format=jsonv2&addressdetails=1&countrycodes=kr&accept-language=ko&limit=10&q=${encodeURIComponent(variant)}`;
+        fetchPromises.push(
+          fetch(nomUrl, { signal, headers: { 'Accept': 'application/json' } })
+            .then(r => (r.ok ? r.json() : []))
+            .then(data => (Array.isArray(data) ? data : []).map(item => {
+              const addr = formatNominatimAddress(item);
+              const primaryName = (item.name && item.name.trim())
+                ? item.name.trim()
+                : (addr || item.display_name.split(',')[0].trim());
+              return {
+                name: primaryName,
+                cat: inferPlaceCategory(primaryName, item.category || item.class, item.type),
+                address: addr || item.display_name,
+                lat: parseFloat(item.lat),
+                lon: parseFloat(item.lon),
+                source: 'osm'
+              };
+            }))
+            .catch(() => [])
+        );
+      });
+
+      queryVariants.forEach(variant => {
+        const photonUrl = `https://photon.komoot.io/api/?q=${encodeURIComponent(variant)}&limit=10`;
+        fetchPromises.push(
+          fetch(photonUrl, { signal, headers: { 'Accept': 'application/json' } })
+            .then(r => (r.ok ? r.json() : { features: [] }))
+            .then(geo => {
+              const feats = Array.isArray(geo.features) ? geo.features : [];
+              return feats
+                .filter(f => {
+                  const p = f.properties || {};
+                  return p.countrycode === 'KR' || /[가-힣]/.test(`${p.name || ''} ${p.city || ''} ${p.state || ''}`);
+                })
+                .map(f => {
+                  const p = f.properties || {};
+                  const coords = (f.geometry && Array.isArray(f.geometry.coordinates)) ? f.geometry.coordinates : [null, null];
+                  const addr = formatPhotonAddress(p);
+                  const primaryName = (p.name && p.name.trim()) ? p.name.trim() : (addr || q);
+                  return {
+                    name: primaryName,
+                    cat: inferPlaceCategory(primaryName, p.osm_key, p.osm_value),
+                    address: addr || primaryName,
+                    lat: typeof coords[1] === 'number' ? coords[1] : null,
+                    lon: typeof coords[0] === 'number' ? coords[0] : null,
+                    source: 'osm'
+                  };
+                });
+            })
+            .catch(() => [])
+        );
+      });
+
+      const batches = await Promise.all(fetchPromises);
+      return dedupeAgainst(
+        batches.flat().filter(rm => {
+          if (!rm.name || typeof rm.lat !== 'number' || isNaN(rm.lat)) return false;
+          const hay = `${rm.name} ${rm.address}`.toLowerCase();
+          const hayCompact = hay.replace(/\s+/g, '');
+          return tokens.every(tk => hay.includes(tk)) || hayCompact.includes(compactQuery.toLowerCase());
+        }),
+        []
+      );
+    }
+
+    function renderAcDropdown(items, isSearching, activeCity, opts = {}) {
       const listEl = document.getElementById('placeAcList');
       if (!listEl) return;
 
-      if (!items.length && !isSearching) {
-        listEl.innerHTML = `
-          <div class="ac-status">
-            <span>검색 결과가 없습니다. 입력한 이름 그대로 추가할 수 있어요.</span>
-          </div>
-        `;
-        listEl.classList.add('open');
-        return;
-      }
+      const kakaoPending = Boolean(opts.kakaoPending);
+      const kakaoDone = Boolean(opts.kakaoDone);
+      const kakaoError = opts.kakaoError || '';
+      const kakaoNote = opts.kakaoNote || '';
+      const osmPending = Boolean(opts.osmPending);
+      const osmDone = Boolean(opts.osmDone);
+
+      const indexed = items.map((item, idx) => ({ item, idx }));
+      const localRows = indexed.filter(x => x.item.source !== 'kakao' && x.item.source !== 'osm');
+      const kakaoRows = indexed.filter(x => x.item.source === 'kakao');
+      const osmRows = indexed.filter(x => x.item.source === 'osm');
 
       const cityLabel = activeCity ? ` · ${escapeHtml(activeCity)} 우선` : '';
-      const statusBar = isSearching
-        ? `<div class="ac-status"><span>실제 장소 및 도로명 주소 검색 중${cityLabel}...</span></div>`
-        : `<div class="ac-status"><span>실제 장소 · 주소 연관검색 (${items.length}건${cityLabel})</span><span>선택 시 자동입력</span></div>`;
+      const statusBar = `<div class="ac-status"><span>장소 · 주소 연관검색 (${items.length}건${cityLabel})</span><span style="flex-shrink:0;">클릭하여 선택</span></div>`;
 
-      const rows = items.map((item, idx) => `
+      const rowHtml = ({ item, idx }) => `
         <div class="ac-item" onclick="selectAcPlace(${idx})">
           <div class="ac-item-top">
             <span class="ac-name">${escapeHtml(item.name)}</span>
             <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
               ${item.isCityMatch ? `<span class="ac-badge-city">여행지 우선</span>` : ''}
+              ${item.source === 'kakao' ? `<span class="ac-badge-kakao">카카오</span>` : ''}
+              ${item.source === 'osm' ? `<span class="ac-badge-osm">OSM</span>` : ''}
               <span class="ac-badge">${escapeHtml(item.cat)}</span>
             </div>
           </div>
           <div class="ac-addr">${escapeHtml(item.address)}</div>
         </div>
-      `).join('');
+      `;
 
-      listEl.innerHTML = statusBar + rows;
+      let html = statusBar;
+
+      // 자체 결과 (최상단)
+      if (localRows.length) {
+        html += localRows.map(rowHtml).join('');
+      }
+
+      // 카카오 결과
+      html += `
+        <div class="ac-section-head">
+          <span>카카오 장소 · 주소 검색</span>
+          <span>${kakaoPending && !kakaoDone ? (isSearching ? '입력 대기 중...' : '검색 중...') : `${kakaoRows.length}건`}</span>
+        </div>
+      `;
+      if (kakaoNote) {
+        html += `<div class="ac-empty-note">${escapeHtml(kakaoNote)}</div>`;
+      }
+      if (kakaoRows.length) {
+        html += kakaoRows.map(rowHtml).join('');
+      } else if (kakaoDone) {
+        html += `<div class="ac-empty-note">${kakaoError ? `카카오 검색 실패 · ${escapeHtml(kakaoError)}` : '카카오 검색 결과가 없습니다.'}</div>`;
+      }
+
+      // OpenStreetMap 보조 결과 (카카오 결과가 없을 때만)
+      if (osmPending || osmDone) {
+        html += `
+          <div class="ac-section-head osm">
+            <span>OpenStreetMap 보조 검색</span>
+            <span>${osmPending && !osmDone ? '검색 중...' : `${osmRows.length}건`}</span>
+          </div>
+        `;
+        if (osmRows.length) {
+          html += osmRows.map(rowHtml).join('');
+        } else if (osmDone) {
+          html += `<div class="ac-empty-note">보조 검색 결과도 없습니다. 장소명 일부만 입력하거나 도로명 주소로 검색해 보세요.</div>`;
+        }
+      }
+
+      listEl.innerHTML = html;
       listEl.classList.add('open');
+    }
+
+    const KAKAO_CATEGORY_MAP = {
+      FD6: '맛집 탐방',
+      CE7: '감성 카페',
+      SW8: '교통/역',
+      PK6: '교통/역',
+      OL7: '교통/역',
+      AD5: '숙소/휴식',
+      MT1: '쇼핑/소품샵',
+      CS2: '쇼핑/소품샵',
+      AT4: '명소/산책',
+      CT1: '명소/산책'
+    };
+
+    // 카카오 Places(키워드) + Geocoder(주소) 검색 → 위도/경도/실주소 포함 결과 반환
+    async function searchKakaoPlaces(query, trip) {
+      const key = kakaoMapState.appKey || loadKakaoAppKey();
+      if (!key) return { items: [], error: '카카오 키 미설정' };
+      try {
+        await loadKakaoMapsSdk(key);
+      } catch (e) {
+        return { items: [], error: 'SDK 연결 실패 · 도메인 등록 확인' };
+      }
+      const maps = window.kakao && window.kakao.maps;
+      const services = maps && maps.services;
+      if (!services) return { items: [], error: 'services 라이브러리 없음' };
+
+      const placeOpts = { size: 15 };
+      if (trip && typeof trip.cityLat === 'number' && typeof trip.cityLon === 'number') {
+        placeOpts.location = new maps.LatLng(trip.cityLat, trip.cityLon);
+        placeOpts.sort = services.SortBy.ACCURACY;
+      }
+
+      const placeItems = await new Promise(resolve => {
+        try {
+          new services.Places().keywordSearch(query, (result, status) => {
+            if (status !== services.Status.OK || !Array.isArray(result)) {
+              resolve([]);
+              return;
+            }
+            resolve(result.map(r => {
+              const lat = parseFloat(r.y);
+              const lon = parseFloat(r.x);
+              return {
+                name: r.place_name,
+                cat: KAKAO_CATEGORY_MAP[r.category_group_code] || inferPlaceCategory(r.place_name, r.category_name, ''),
+                address: r.road_address_name || r.address_name || '',
+                lat: isNaN(lat) ? null : lat,
+                lon: isNaN(lon) ? null : lon,
+                source: 'kakao'
+              };
+            }).filter(it => it.name && typeof it.lat === 'number'));
+          }, placeOpts);
+        } catch (e) {
+          resolve([]);
+        }
+      });
+
+      const addrItems = await new Promise(resolve => {
+        try {
+          new services.Geocoder().addressSearch(query, (result, status) => {
+            if (status !== services.Status.OK || !Array.isArray(result)) {
+              resolve([]);
+              return;
+            }
+            resolve(result.slice(0, 5).map(r => {
+              const lat = parseFloat(r.y);
+              const lon = parseFloat(r.x);
+              const addr = (r.road_address && r.road_address.address_name) || r.address_name || '';
+              const building = r.road_address && r.road_address.building_name ? r.road_address.building_name.trim() : '';
+              return {
+                name: building || addr,
+                cat: '명소/산책',
+                address: addr,
+                lat: isNaN(lat) ? null : lat,
+                lon: isNaN(lon) ? null : lon,
+                source: 'kakao'
+              };
+            }).filter(it => it.name && typeof it.lat === 'number'));
+          });
+        } catch (e) {
+          resolve([]);
+        }
+      });
+
+      const combined = [];
+      [...addrItems, ...placeItems].forEach(it => {
+        const dup = combined.some(c => c.name === it.name && Math.abs(c.lat - it.lat) < 0.0005 && Math.abs(c.lon - it.lon) < 0.0005);
+        if (!dup) combined.push(it);
+      });
+      return { items: combined, error: '' };
     }
 
     function selectAcPlace(idx) {
@@ -4309,10 +4796,26 @@
         showToast('장소 이름을 입력해 주세요.');
         return;
       }
-      const cat = document.getElementById('newStopCat').value;
-      const time = document.getElementById('newStopTime').value.trim() || '14:00';
       const descOrAddr = document.getElementById('newStopDesc').value.trim();
       const matched = selectedPlaceMeta && selectedPlaceMeta.name === name ? selectedPlaceMeta : null;
+
+      // 연관검색 목록에서 선택한 장소만 추가 (위도·경도·실주소 정확히 저장)
+      if (!matched) {
+        showToast('검색 목록에서 장소를 선택해 주세요.');
+        const nameInp = document.getElementById('newStopName');
+        if (nameInp) {
+          nameInp.focus();
+          handlePlaceSearchInput(nameInp.value);
+        }
+        return;
+      }
+
+      // 카테고리는 선택한 장소 기준으로 자동 지정, 방문 시간은 공백 (상세 · 메모에서 입력)
+      const STOP_CATEGORIES = ['맛집 탐방', '감성 카페', '명소/산책', '쇼핑/소품샵', '교통/역', '숙소/휴식'];
+      const cat = STOP_CATEGORIES.includes(matched.cat)
+        ? matched.cat
+        : inferPlaceCategory(name, '', '');
+      const time = '';
 
       if (!trip.days[state.activeDay]) trip.days[state.activeDay] = [];
       trip.days[state.activeDay].push({
@@ -4342,29 +4845,95 @@
       openModal(`
         <div class="modal-title">${escapeHtml(s.name)}</div>
         <div style="font-size:12.5px;color:var(--green);font-weight:700;margin-bottom:6px;">
-          ${escapeHtml(s.cat)} · ${escapeHtml(s.time)} (${escapeHtml(s.duration)})
+          ${escapeHtml(formatStopTimeLine(s))}
         </div>
         <p style="font-size:13.5px;color:var(--muted);margin-bottom:8px;">${escapeHtml(s.desc || '')}</p>
         ${s.address ? `<p style="font-size:12px;color:var(--green);font-weight:700;margin-bottom:12px;">주소: ${escapeHtml(s.address)}</p>` : ''}
+        <div class="row-2">
+          <div class="field">
+            <label>방문 시간 (24시간)</label>
+            <input class="input" type="text" id="stopTimeInp" inputmode="numeric" maxlength="5" autocomplete="off"
+                   value="${escapeHtml(normalizeTimeValue(s.time))}"
+                   placeholder="00:00" ${editable ? '' : 'readonly'}
+                   oninput="handleStopTimeTyping(this)"
+                   style="letter-spacing:0.08em;font-weight:800;" />
+            <div class="error-text" id="stopTimeErr">00:00~23:59 형식으로 입력해 주세요.</div>
+          </div>
+          <div class="field">
+            <label>비용 (원)</label>
+            <input class="input" type="text" id="stopCostInp" inputmode="numeric" autocomplete="off"
+                   value="${typeof s.cost === 'number' && s.cost > 0 ? s.cost.toLocaleString('ko-KR') : ''}"
+                   placeholder="예: 15,000" ${editable ? '' : 'readonly'}
+                   oninput="const n=this.value.replace(/[^0-9]/g,'').slice(0,10); this.value=n ? Number(n).toLocaleString('ko-KR') : ''"
+                   style="font-weight:700;" />
+          </div>
+        </div>
         <div class="field">
           <label>동행 메모 (예약 번호, 추천 메뉴 등)</label>
           <textarea rows="3" id="stopMemoInp" ${editable ? '' : 'readonly'} placeholder="메모를 남겨보세요...">${escapeHtml(s.memo || '')}</textarea>
         </div>
         <div class="modal-actions">
           <button type="button" class="btn btn-outline" onclick="closeModal()">닫기</button>
-          ${editable ? `<button type="button" class="btn btn-primary" onclick="saveMemo(${idx})">메모 저장</button>` : ''}
+          ${editable ? `<button type="button" class="btn btn-primary" onclick="saveMemo(${idx})">저장</button>` : ''}
         </div>
       `);
+    }
+
+    // 숫자만 받아 'HH:MM'으로 자동 콜론 삽입
+    function handleStopTimeTyping(el) {
+      const digits = (el.value || '').replace(/[^0-9]/g, '').slice(0, 4);
+      el.value = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
+      const errEl = document.getElementById('stopTimeErr');
+      if (errEl) errEl.classList.remove('show');
+    }
+
+    // 방문 시간이 비어 있으면 '시간 미정'으로 표시
+    function formatStopTimeLine(s) {
+      const cat = s.cat || '';
+      const time = (s.time || '').trim();
+      if (!time) return `${cat} · 시간 미정`;
+      return `${cat} · ${time}`;
+    }
+
+    // 'H:MM' 등 기존 값을 time 입력칸 형식(HH:MM)으로 변환
+    function normalizeTimeValue(t) {
+      const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})/);
+      if (!m) return '';
+      const hh = Math.min(23, parseInt(m[1], 10));
+      return `${String(hh).padStart(2, '0')}:${m[2]}`;
     }
 
     async function saveMemo(idx) {
       const trip = getActiveTrip();
       if (!ensureCanEdit(trip)) return;
-      trip.days[state.activeDay][idx].memo = document.getElementById('stopMemoInp').value.trim();
+      const stop = trip.days[state.activeDay][idx];
+
+      // 방문 시간: 'HH:MM'(00:00~23:59) 형식으로 저장, 비우면 시간 미정
+      const timeInp = document.getElementById('stopTimeInp');
+      const rawTime = timeInp ? (timeInp.value || '').replace(/[^0-9]/g, '') : '';
+      let nextTime = '';
+      if (rawTime) {
+        const hh = rawTime.length === 4 ? parseInt(rawTime.slice(0, 2), 10) : NaN;
+        const mm = rawTime.length === 4 ? parseInt(rawTime.slice(2), 10) : NaN;
+        if (isNaN(hh) || isNaN(mm) || hh > 23 || mm > 59) {
+          const errEl = document.getElementById('stopTimeErr');
+          if (errEl) errEl.classList.add('show');
+          if (timeInp) timeInp.focus();
+          return;
+        }
+        nextTime = `${rawTime.slice(0, 2)}:${rawTime.slice(2)}`;
+      }
+
+      const costInp = document.getElementById('stopCostInp');
+      const rawCost = costInp ? (costInp.value || '').replace(/[^0-9]/g, '') : '';
+
+      stop.time = nextTime;
+      stop.cost = rawCost ? Number(rawCost) : 0;
+      stop.memo = document.getElementById('stopMemoInp').value.trim();
       await commitTripEdit(trip);
       closeModal();
       renderActiveTab();
-      showToast('메모가 저장되었습니다.');
+      showToast('방문 시간 · 비용 · 메모가 저장되었습니다.');
     }
 
     function confirmDeleteStop(idx) {
@@ -4497,6 +5066,8 @@
     }
 
     async function renderItineraryRouteMap(stops, city) {
+      const renderSeq = ++kakaoMapState.renderSeq;
+      const isStaleRender = () => renderSeq !== kakaoMapState.renderSeq;
       const kakaoEl = document.getElementById('kakaoMapContainer');
       const canvasEl = document.getElementById('routeCanvas');
       const noteEl = document.getElementById('kakaoMapStatusNote');
@@ -4516,6 +5087,7 @@
 
       try {
         const maps = await loadKakaoMapsSdk(key);
+        if (isStaleRender()) return;
         const currentKakaoEl = document.getElementById('kakaoMapContainer');
         const currentCanvasEl = document.getElementById('routeCanvas');
         const currentNoteEl = document.getElementById('kakaoMapStatusNote');
@@ -4529,11 +5101,14 @@
           currentNoteEl.textContent = 'Kakao Maps Open API (services) 연결됨 · 실제 지도 위에 동선 표시 중';
         }
 
-        if (!kakaoMapState.mapInstance) {
+        // 화면이 다시 그려지면 지도 컨테이너 DOM이 새로 생성되므로, 이전 컨테이너에 묶인 지도 대신 새로 생성
+        if (!kakaoMapState.mapInstance || kakaoMapState.mapContainerEl !== currentKakaoEl) {
+          clearKakaoMapOverlays();
           kakaoMapState.mapInstance = new maps.Map(currentKakaoEl, {
             center: new maps.LatLng(37.5665, 126.9780),
             level: 6
           });
+          kakaoMapState.mapContainerEl = currentKakaoEl;
         } else {
           kakaoMapState.mapInstance.relayout();
         }
@@ -4542,6 +5117,7 @@
 
         if (!Array.isArray(stops) || stops.length === 0) {
           const fallbackCoord = await resolveStopCoordinates({ name: city || '서울' }, city);
+          if (isStaleRender()) return;
           const centerLat = fallbackCoord ? fallbackCoord.lat : 37.5665;
           const centerLon = fallbackCoord ? fallbackCoord.lon : 126.9780;
           kakaoMapState.mapInstance.setCenter(new maps.LatLng(centerLat, centerLon));
@@ -4550,6 +5126,8 @@
         }
 
         const coordsList = await Promise.all(stops.map(s => resolveStopCoordinates(s, city)));
+        if (isStaleRender()) return;
+        clearKakaoMapOverlays();
         const validPoints = [];
         const bounds = new maps.LatLngBounds();
 
@@ -4597,6 +5175,7 @@
           }
         }, 80);
       } catch (err) {
+        if (isStaleRender()) return;
         kakaoMapState.lastError = err && err.message ? err.message : '카카오맵 로드 실패';
         const fallbackKakaoEl = document.getElementById('kakaoMapContainer');
         const fallbackCanvasEl = document.getElementById('routeCanvas');
@@ -5118,10 +5697,11 @@
               <div style="width:48px;height:48px;border-radius:16px;background:var(--sage);color:var(--green);display:flex;align-items:center;justify-content:center;font-weight:900;font-size:20px;">
                 ${escapeHtml(u.nickname[0])}
               </div>
-              <div>
+              <div style="flex:1;min-width:0;">
                 <div style="font-size:18px;font-weight:800;">${escapeHtml(u.nickname)}</div>
                 <div style="font-size:12.5px;color:var(--muted);">아이디: ${escapeHtml(u.userId)}</div>
               </div>
+              <button type="button" class="btn btn-sage btn-sm" onclick="openNicknameModal()">닉네임 변경</button>
             </div>
 
             <div class="code-box">
@@ -5192,6 +5772,143 @@
       `;
     }
 
+    function normalizeNickname(nick) {
+      return String(nick || '').trim().toLowerCase();
+    }
+
+    // 닉네임 중복 여부 확인 (로컬 + Supabase). excludeUserId는 본인 제외용
+    async function isNicknameTaken(nick, excludeUserId) {
+      const target = normalizeNickname(nick);
+      const localTaken = [...loadUsersRegistry(), ...(state.users || [])].some(
+        u => u && u.userId !== excludeUserId && normalizeNickname(u.nickname) === target
+      );
+      if (localTaken) return true;
+      try {
+        const rows = await sbRestFetch(`tripic_users?select=user_id,nickname&nickname=eq.${encodeURIComponent(String(nick).trim())}&limit=5`);
+        if (Array.isArray(rows)) {
+          return rows.some(r => r.user_id !== excludeUserId && normalizeNickname(r.nickname) === target);
+        }
+      } catch (e) {}
+      return false;
+    }
+
+    // 4자리 회원코드 중복 없이 발급 (로컬 + Supabase 확인)
+    async function generateUniqueMemberCode() {
+      const usedCodes = new Set(
+        [...loadUsersRegistry(), ...(state.users || [])].map(u => u && u.code).filter(Boolean)
+      );
+      if (state.guestCode) usedCodes.add(state.guestCode);
+
+      for (let attempt = 0; attempt < 30; attempt++) {
+        const candidate = genCode();
+        if (usedCodes.has(candidate)) continue;
+        try {
+          const rows = await sbRestFetch(`tripic_users?select=code&code=eq.${encodeURIComponent(candidate)}&limit=1`);
+          if (Array.isArray(rows) && rows.length > 0) {
+            usedCodes.add(candidate);
+            continue;
+          }
+        } catch (e) {}
+        return candidate;
+      }
+      return null;
+    }
+
+    function openNicknameModal() {
+      if (!state.currentUser) return;
+      openModal(`
+        <div class="modal-title">닉네임 변경</div>
+        <p style="font-size:13px;color:var(--muted);line-height:1.5;margin-bottom:12px;">
+          다른 사용자와 중복되지 않는 닉네임만 사용할 수 있습니다.
+        </p>
+        <div class="field">
+          <label>새 닉네임 (2글자 이상, 한글 초성/단독 모음 불가)</label>
+          <input class="input" id="authNick" value="${escapeHtml(state.currentUser.nickname)}" placeholder="새 닉네임 입력" oninput="validateNickname()" />
+          <div class="error-text" id="nickErr"></div>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-primary" id="nickSaveBtn" onclick="changeNickname()">변경 저장</button>
+        </div>
+      `);
+    }
+
+    async function changeNickname() {
+      if (!state.currentUser) return;
+      const inp = document.getElementById('authNick');
+      const err = document.getElementById('nickErr');
+      const saveBtn = document.getElementById('nickSaveBtn');
+      const newNick = (inp ? inp.value : '').trim();
+
+      if (!validateNickname() || newNick.length < 2) {
+        if (err && !err.classList.contains('show')) {
+          err.textContent = '닉네임은 2글자 이상 입력해 주세요.';
+          err.classList.add('show');
+        }
+        return;
+      }
+
+      const me = state.currentUser;
+      if (newNick === me.nickname) {
+        showToast('현재 닉네임과 동일합니다.');
+        return;
+      }
+
+      if (saveBtn) saveBtn.disabled = true;
+      const taken = await isNicknameTaken(newNick, me.userId);
+      if (taken) {
+        if (saveBtn) saveBtn.disabled = false;
+        if (err) {
+          err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
+          err.classList.add('show');
+        }
+        return;
+      }
+
+      try {
+        await sbRestFetch(`tripic_users?user_id=eq.${encodeURIComponent(me.userId)}`, {
+          method: 'PATCH',
+          headers: { 'Prefer': 'return=minimal' },
+          body: { nickname: newNick }
+        });
+      } catch (e) {
+        if (e.status === 409 || /duplicate|unique|23505/i.test(e.message || '')) {
+          if (saveBtn) saveBtn.disabled = false;
+          if (err) {
+            err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
+            err.classList.add('show');
+          }
+          return;
+        }
+      }
+
+      const oldLabel = getCurrentActorLabel();
+      me.nickname = newNick;
+      state.users = (state.users || []).map(u => (u.userId === me.userId ? { ...u, nickname: newNick } : u));
+      saveUsersRegistry(state.users);
+      const newLabel = getCurrentActorLabel();
+
+      // 내가 참여한 여행의 동행자 표시 이름도 새 닉네임으로 갱신
+      const changedTrips = [];
+      (state.trips || []).forEach(t => {
+        if (!t || !Array.isArray(t.members)) return;
+        if (t.members.includes(oldLabel)) {
+          t.members = t.members.map(m => (m === oldLabel ? newLabel : m));
+          if (canEditTrip(t)) changedTrips.push(t);
+        }
+        if (t.lastEditor === oldLabel) t.lastEditor = newLabel;
+      });
+
+      saveState();
+      closeModal();
+      renderAccountTab();
+      showToast(`닉네임이 '${newNick}'(으)로 변경되었습니다.`);
+
+      for (const t of changedTrips) {
+        await commitTripEdit(t);
+      }
+    }
+
     async function reconnectSupabaseNow() {
       showToast('Supabase 클라우드와 동기화 중...');
       await initSupabaseClient();
@@ -5227,7 +5944,22 @@
           return;
         }
 
-        const newUser = { userId, pw, nickname: nick, code: genCode() };
+        if (await isNicknameTaken(nick, null)) {
+          const err = document.getElementById('nickErr');
+          if (err) {
+            err.textContent = '이미 사용 중인 닉네임입니다. 다른 닉네임을 입력해 주세요.';
+            err.classList.add('show');
+          }
+          return;
+        }
+
+        const uniqueCode = await generateUniqueMemberCode();
+        if (!uniqueCode) {
+          showToast('회원코드 발급에 실패했습니다. 잠시 후 다시 시도해 주세요.');
+          return;
+        }
+
+        const newUser = { userId, pw, nickname: nick, code: uniqueCode };
 
         try {
           const existingRows = await sbRestFetch(`tripic_users?select=user_id&user_id=eq.${encodeURIComponent(userId)}&limit=1`);
@@ -5419,6 +6151,62 @@
     function copyText(txt) {
       if (navigator.clipboard) navigator.clipboard.writeText(txt).catch(() => {});
       showToast(`코드 [${txt}]가 복사되었습니다.`);
+    }
+
+    async function writeClipboardText(text) {
+      try {
+        if (navigator.clipboard && window.isSecureContext) {
+          await navigator.clipboard.writeText(text);
+          return true;
+        }
+      } catch (e) {}
+      try {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.top = '-1000px';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        ta.setSelectionRange(0, text.length);
+        const ok = document.execCommand('copy');
+        document.body.removeChild(ta);
+        return ok;
+      } catch (e) {
+        return false;
+      }
+    }
+
+    function showCopyNotice(title, desc) {
+      const el = document.getElementById('copyNotice');
+      const titleEl = document.getElementById('copyNoticeTitle');
+      const descEl = document.getElementById('copyNoticeDesc');
+      if (!el || !titleEl || !descEl) return;
+      titleEl.textContent = title;
+      descEl.textContent = desc || '';
+      el.classList.remove('show');
+      void el.offsetWidth;
+      el.classList.add('show');
+      clearTimeout(window._copyNoticeTimer);
+      window._copyNoticeTimer = setTimeout(() => el.classList.remove('show'), 1000);
+    }
+
+    async function copyStopAddress(idx) {
+      const trip = getActiveTrip();
+      if (!trip) return;
+      const stop = (trip.days[state.activeDay] || [])[idx];
+      const addr = stop && stop.address ? String(stop.address).trim() : '';
+      if (!addr) {
+        showToast('복사할 주소가 없습니다.');
+        return;
+      }
+      const ok = await writeClipboardText(addr);
+      if (ok) {
+        showCopyNotice('주소가 복사되었어요', addr);
+      } else {
+        showToast('주소 복사에 실패했습니다. 다시 시도해 주세요.');
+      }
     }
 
     function escapeHtml(str) {
