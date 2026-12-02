@@ -45,6 +45,11 @@
       overflow-x: hidden;
     }
 
+    /* body는 clip: 스크롤 영역을 만들지 않아야 sticky(헤더·지도 고정)가 화면 기준으로 동작함 */
+    body {
+      overflow-x: clip;
+    }
+
     /* 마우스 드래그 시 텍스트 선택(하이라이트) 방지 — 입력칸은 제외 */
     body {
       -webkit-user-select: none;
@@ -76,7 +81,8 @@
       display: flex;
       flex-direction: column;
       box-shadow: 0 0 36px rgba(0, 0, 0, 0.08);
-      overflow-x: hidden;
+      /* clip: 가로 넘침은 자르되 스크롤 영역을 만들지 않아 sticky(헤더·지도 고정)가 동작함 */
+      overflow-x: clip;
     }
 
     /* Splash Screen */
@@ -609,6 +615,71 @@
       padding: 12px;
       margin-bottom: 12px;
       box-shadow: var(--shadow);
+      /* 스크롤해도 헤더 바로 아래에 지도 고정 */
+      position: sticky;
+      top: var(--header-h, 63px);
+      z-index: 30;
+      transition: box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+
+    .inline-map-card.stuck {
+      border-color: var(--sage-dark);
+      /* 첫 번째 그림자 = 배경색 띠: 지도 밑으로 지나가는 카드가 양옆으로 비치지 않게 가림 */
+      box-shadow: 0 0 0 16px var(--bg), 0 22px 26px -8px rgba(35, 68, 56, 0.28);
+    }
+
+    /* 고정 상태: 안내 문구를 숨기고 그만큼 지도를 키움 (전체 높이는 거의 그대로) */
+    .inline-map-card.stuck .map-status-note {
+      display: none;
+    }
+
+    .inline-map-card.stuck .map-stage {
+      height: 236px;
+    }
+
+    .map-head-label {
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--green);
+      min-width: 0;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .map-head-num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 20px;
+      height: 20px;
+      padding: 0 5px;
+      margin-right: 6px;
+      border-radius: 99px;
+      background: var(--emerald);
+      color: #FFFFFF;
+      font-size: 11px;
+      font-weight: 800;
+      vertical-align: 1px;
+    }
+
+    .map-fit-btn {
+      display: none;
+      align-items: center;
+      border: 1px solid var(--sage-dark);
+      background: #FFFFFF;
+      color: var(--green);
+      border-radius: 8px;
+      padding: 4px 8px;
+      font-size: 11px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+
+    .map-fit-btn.show {
+      display: inline-flex;
     }
 
     .inline-map-header {
@@ -627,6 +698,7 @@
       border-radius: 12px;
       overflow: hidden;
       background: var(--map-bg);
+      transition: height 0.25s ease;
     }
 
     #kakaoMapContainer {
@@ -664,11 +736,46 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      transform: translate(-50%, -50%);
+      cursor: pointer;
+      position: relative;
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease, box-shadow 0.2s ease, opacity 0.2s ease;
+      /* 위치 기준점은 CustomOverlay(xAnchor/yAnchor 0.5)가 맞춰 줌 */
     }
 
     .kakao-marker-badge.last-stop {
       background: var(--emerald);
+    }
+
+    /* 다른 장소에 초점이 있을 때 나머지 마커는 살짝 흐리게 */
+    .kakao-marker-badge.dim {
+      opacity: 0.72;
+    }
+
+    /* 선택(초점)된 장소 마커: 크게 + 퍼지는 링 */
+    .kakao-marker-badge.active {
+      transform: scale(1.5);
+      background: var(--emerald);
+      opacity: 1;
+      box-shadow: 0 6px 16px rgba(0, 120, 70, 0.4);
+    }
+
+    .kakao-marker-badge.active::after {
+      content: '';
+      position: absolute;
+      inset: -3px;
+      border-radius: 50%;
+      border: 2px solid var(--emerald);
+      animation: markerPulse 1.6s ease-out infinite;
+      pointer-events: none;
+    }
+
+    @keyframes markerPulse {
+      0% { transform: scale(1); opacity: 0.9; }
+      100% { transform: scale(2.1); opacity: 0; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      .kakao-marker-badge.active::after { animation: none; }
     }
 
     .map-key-btn {
@@ -1696,6 +1803,28 @@
       box-shadow: 0 0 0 4px var(--sage);
     }
 
+    /* 지도 초점과 연결된 일정 카드: 살짝 커지는 효과 */
+    .stop-card {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
+      cursor: pointer;
+    }
+
+    .stop-card.is-active {
+      transform: scale(1.025);
+      box-shadow: 0 14px 30px rgba(35, 68, 56, 0.18), inset 6px 0 0 var(--emerald), 0 0 0 1.5px var(--emerald);
+      z-index: 2;
+    }
+
+    .stop-card.is-active .stop-num {
+      background: var(--emerald);
+      box-shadow: 0 0 0 4px #CDEFDD;
+    }
+
+    /* 마지막 장소도 지도 아래 초점 위치까지 올라올 수 있게 하단 여백 */
+    .route-tail-space {
+      height: 34vh;
+    }
+
     /* 로그인 전 잠금: 하단 메뉴·알림 숨김 */
     body.auth-locked nav.bottom-nav,
     body.auth-locked .header-actions {
@@ -1785,6 +1914,368 @@
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* ===== 동행자 이름표: 방장 표시 · 내보내기 버튼 ===== */
+    .member-owner-mark {
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--green);
+      background: #FFFFFF;
+      padding: 1px 6px;
+      border-radius: 99px;
+      margin-left: 2px;
+    }
+
+    .member-x {
+      width: 18px;
+      height: 18px;
+      margin: -2px -4px -2px 2px;
+      border: none;
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.24);
+      color: #FFFFFF;
+      font-size: 13px;
+      font-weight: 800;
+      line-height: 1;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      position: relative;
+    }
+
+    /* 손가락으로 누르기 쉽게 터치 영역만 넓힘 */
+    .member-x::after {
+      content: '';
+      position: absolute;
+      inset: -8px;
+    }
+
+    .member-x:hover,
+    .member-x:active {
+      background: var(--danger);
+    }
+
+    /* ===== 내 일정 배너: 일정 편집 버튼 ===== */
+    .trip-edit-btn {
+      flex-shrink: 0;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      border: none;
+      border-radius: 99px;
+      padding: 7px 12px;
+      background: #FFFFFF;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+      transition: transform 0.12s ease;
+    }
+
+    .trip-edit-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* ===== 동행자 초대: 최근 초대한 친구 ===== */
+    .invite-section-title {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 13px;
+      font-weight: 800;
+      color: var(--text);
+      margin-bottom: 8px;
+    }
+
+    .invite-section-hint {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--green);
+      background: var(--sage);
+      padding: 3px 9px;
+      border-radius: 99px;
+    }
+
+    .invite-contacts {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      max-height: 236px;
+      overflow-y: auto;
+    }
+
+    .invite-contact {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 54px;
+      padding: 8px 10px 8px 8px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #FFFFFF;
+    }
+
+    .invite-contact.is-member {
+      background: var(--tint);
+    }
+
+    .invite-avatar {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      background: var(--sage);
+      color: var(--green);
+      font-weight: 900;
+      font-size: 15px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .invite-name {
+      flex: 1;
+      min-width: 0;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .invite-quick-btn {
+      min-width: 64px;
+      min-height: 36px;
+    }
+
+    .invite-status {
+      flex-shrink: 0;
+      font-size: 11.5px;
+      font-weight: 800;
+      color: var(--green);
+      background: var(--sage);
+      padding: 6px 10px;
+      border-radius: 99px;
+    }
+
+    .invite-status.pending {
+      color: #8A6A00;
+      background: #FFF6D6;
+    }
+
+    .invite-empty {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.5;
+      background: var(--bg);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+      padding: 12px;
+    }
+
+    .invite-mycode {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12.5px;
+      color: var(--muted);
+      background: var(--sage);
+      border-radius: 12px;
+      padding: 8px 8px 8px 12px;
+    }
+
+    .invite-mycode strong {
+      color: var(--green);
+      font-weight: 900;
+      letter-spacing: 0.12em;
+      margin-left: 4px;
+    }
+
+    /* ===== 정보 수정 메뉴 ===== */
+    .menu-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 4px 0 14px;
+    }
+
+    .menu-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: 100%;
+      min-height: 60px;
+      padding: 12px 14px;
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      background: #FFFFFF;
+      font-family: inherit;
+      text-align: left;
+      cursor: pointer;
+      transition: background 0.15s ease, transform 0.12s ease;
+    }
+
+    .menu-row:hover {
+      background: var(--tint);
+    }
+
+    .menu-row:active {
+      transform: scale(0.985);
+    }
+
+    .menu-ico {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      background: var(--sage);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .menu-txt {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .menu-title {
+      display: block;
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .menu-sub {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 2px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .menu-chev {
+      color: var(--muted);
+      flex-shrink: 0;
+    }
+
+    .menu-row.danger .menu-ico {
+      background: #FDECEC;
+      color: var(--danger);
+    }
+
+    .menu-row.danger .menu-title {
+      color: var(--danger);
+    }
+
+    /* ===== 일정 편집 시트 (새 여행 레이아웃) ===== */
+    .sheet-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+    }
+
+    .sheet-sub {
+      font-size: 12.5px;
+      color: var(--muted);
+      line-height: 1.45;
+    }
+
+    .sheet-close {
+      width: 36px;
+      height: 36px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .edit-preview {
+      background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%);
+      color: #FFFFFF;
+      border-radius: 16px;
+      padding: 14px 16px;
+      margin-bottom: 16px;
+    }
+
+    .edit-preview-city {
+      font-size: 11.5px;
+      font-weight: 700;
+      opacity: 0.85;
+      margin-bottom: 3px;
+    }
+
+    .edit-preview-title {
+      font-size: 17px;
+      font-weight: 800;
+      line-height: 1.3;
+      word-break: keep-all;
+    }
+
+    .edit-preview-chips {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-top: 10px;
+    }
+
+    .edit-preview-chip {
+      font-size: 11.5px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.16);
+      padding: 4px 10px;
+      border-radius: 99px;
+    }
+
+    .edit-preview-chip.changed {
+      background: #FFFFFF;
+      color: var(--green);
+    }
+
+    .edit-warn {
+      display: none;
+      gap: 9px;
+      align-items: flex-start;
+      background: #FFF6F6;
+      border: 1px solid #F6D6D6;
+      color: var(--danger);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      font-weight: 700;
+      line-height: 1.45;
+      margin-bottom: 4px;
+    }
+
+    .edit-warn.show {
+      display: flex;
+    }
+
+    .edit-sheet-actions {
+      position: sticky;
+      bottom: -28px;
+      margin: 16px -18px -28px;
+      padding: 12px 18px 22px;
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0) 0%, #FFFFFF 22%);
+      display: flex;
+      gap: 8px;
     }
   </style>
 </head>
@@ -2090,7 +2581,22 @@
       renderSeq: 0,
       overlays: [],
       polyline: null,
-      lastError: ''
+      lastError: '',
+      markerEls: [],
+      markerOverlays: [],
+      markerPoints: [],
+      routeBounds: null,
+      routeSingle: null,
+      canvasStops: [],
+      canvasCity: ''
+    };
+
+    // 내 일정: 지도 초점(선택된 장소) 상태 — 화면 전용, 저장하지 않음
+    const stopFocus = {
+      key: '',          // '여행id:DAY' (바뀌면 초기화)
+      idx: null,        // 초점 장소 순번 (null = 전체 경로 보기)
+      source: null,     // 'tap' | 'scroll'
+      lockUntil: 0      // 카드를 눌러 자동 스크롤하는 동안 스크롤 감지 잠시 멈춤
     };
 
     let supabaseConnState = {
@@ -2128,6 +2634,57 @@
       isOpen: false
     };
 
+    // 일정 편집 시트에서 쓰는 달력 상태 (새 여행 달력과 따로 관리)
+    const editRangeState = {
+      start: '',
+      end: '',
+      selectingEnd: false,
+      viewYear: new Date().getFullYear(),
+      viewMonth: new Date().getMonth(),
+      isOpen: false
+    };
+
+    // 달력 화면 요소 묶음: 'create' = 새 여행 탭, 'edit' = 일정 편집 시트
+    const RANGE_SCOPES = {
+      create: {
+        state: rangeState,
+        ids: {
+          start: 'inpStart', end: 'inpEnd',
+          dispStart: 'dispStartDate', dispEnd: 'dispEndDate', badge: 'dispNightsBadge',
+          box: 'rangeCalBox', trigger: 'rangeTriggerBtn',
+          title: 'calMonthTitle', grid: 'calGrid', guide: 'calGuideText'
+        }
+      },
+      edit: {
+        state: editRangeState,
+        ids: {
+          start: null, end: null,
+          dispStart: 'editDispStartDate', dispEnd: 'editDispEndDate', badge: 'editDispNightsBadge',
+          box: 'editRangeCalBox', trigger: 'editRangeTriggerBtn',
+          title: 'editCalMonthTitle', grid: 'editCalGrid', guide: 'editCalGuideText'
+        }
+      }
+    };
+
+    function getRangeScope(scope) {
+      return RANGE_SCOPES[scope] || RANGE_SCOPES.create;
+    }
+
+    function byId(id) {
+      return id ? document.getElementById(id) : null;
+    }
+
+    // 여행지 검색 화면 요소 묶음
+    const CITY_SCOPES = {
+      create: { input: 'inpCity', list: 'cityAcList', pill: 'verifiedCityPill' },
+      edit: { input: 'editCity', list: 'editCityAcList', pill: 'editVerifiedCityPill' }
+    };
+    let cityAcScope = 'create';
+
+    function getCityScopeIds() {
+      return CITY_SCOPES[cityAcScope] || CITY_SCOPES.create;
+    }
+
     const ICONS = {
       pin: `<svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.35-6-10a6 6 0 0 1 12 0c0 4.65-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`,
       pinSm: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-6-5.35-6-10a6 6 0 0 1 12 0c0 4.65-6 10-6 10z"/><circle cx="12" cy="11" r="2.2"/></svg>`,
@@ -2136,7 +2693,14 @@
       bell: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>`,
       cloud: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z"/></svg>`,
       copySm: `<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>`,
-      grip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>`
+      grip: `<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><circle cx="9" cy="5" r="1.7"/><circle cx="15" cy="5" r="1.7"/><circle cx="9" cy="12" r="1.7"/><circle cx="15" cy="12" r="1.7"/><circle cx="9" cy="19" r="1.7"/><circle cx="15" cy="19" r="1.7"/></svg>`,
+      pencil: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>`,
+      lock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
+      userEdit: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 10.5-6"/><path d="M18.5 13.5a1.6 1.6 0 0 1 2.3 2.3L16 20.6l-3 .7.7-3Z"/></svg>`,
+      leave: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+      chevron: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
+      close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
+      warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
     };
 
     const OFFICIAL_REGIONS_DB = [
@@ -2318,46 +2882,56 @@
       return `${dt.getMonth() + 1}.${String(dt.getDate()).padStart(2, '0')} (${wdays[dt.getDay()]})`;
     }
 
-    function updateRangeSummaryUI() {
-      const startInp = document.getElementById('inpStart');
-      const endInp = document.getElementById('inpEnd');
-      const dispStart = document.getElementById('dispStartDate');
-      const dispEnd = document.getElementById('dispEndDate');
-      const badge = document.getElementById('dispNightsBadge');
-      if (!startInp || !endInp || !dispStart || !dispEnd || !badge) return;
+    function formatNightsLabel(days) {
+      return days === 1 ? '당일치기' : `${days - 1}박 ${days}일`;
+    }
 
-      startInp.value = rangeState.start;
-      endInp.value = rangeState.end;
-      dispStart.textContent = formatKoreanShortDate(rangeState.start);
-      dispEnd.textContent = rangeState.selectingEnd ? '도착일 선택' : formatKoreanShortDate(rangeState.end);
+    function updateRangeSummaryUI(scope = 'create') {
+      const { state: rs, ids } = getRangeScope(scope);
+      const startInp = byId(ids.start);
+      const endInp = byId(ids.end);
+      const dispStart = byId(ids.dispStart);
+      const dispEnd = byId(ids.dispEnd);
+      const badge = byId(ids.badge);
+      if (!dispStart || !dispEnd || !badge) return;
 
-      const d1 = parseIsoLocal(rangeState.start);
-      const d2 = parseIsoLocal(rangeState.end || rangeState.start);
+      if (startInp) startInp.value = rs.start;
+      if (endInp) endInp.value = rs.end;
+      dispStart.textContent = formatKoreanShortDate(rs.start);
+      dispEnd.textContent = rs.selectingEnd ? '도착일 선택' : formatKoreanShortDate(rs.end);
+
+      const d1 = parseIsoLocal(rs.start);
+      const d2 = parseIsoLocal(rs.end || rs.start);
       const days = Math.max(1, Math.round((d2 - d1) / 86400000) + 1);
-      badge.textContent = days === 1 ? '당일치기' : `${days - 1}박 ${days}일`;
+      badge.textContent = formatNightsLabel(days);
+
+      if (scope === 'edit') updateEditTripPreview();
     }
 
-    function toggleRangeCalendar() {
-      rangeState.isOpen = !rangeState.isOpen;
-      const box = document.getElementById('rangeCalBox');
-      const trigger = document.getElementById('rangeTriggerBtn');
-      if (box) box.classList.toggle('open', rangeState.isOpen);
-      if (trigger) trigger.classList.toggle('open', rangeState.isOpen);
-      if (rangeState.isOpen) renderRangeCalendar();
+    function toggleRangeCalendar(scope = 'create') {
+      const { state: rs, ids } = getRangeScope(scope);
+      rs.isOpen = !rs.isOpen;
+      const box = byId(ids.box);
+      const trigger = byId(ids.trigger);
+      if (box) box.classList.toggle('open', rs.isOpen);
+      if (trigger) trigger.classList.toggle('open', rs.isOpen);
+      if (rs.isOpen) renderRangeCalendar(scope);
     }
 
-    function closeRangeCalendar() {
-      rangeState.isOpen = false;
-      rangeState.selectingEnd = false;
-      if (!rangeState.end) rangeState.end = rangeState.start;
-      updateRangeSummaryUI();
-      const box = document.getElementById('rangeCalBox');
-      const trigger = document.getElementById('rangeTriggerBtn');
+    function closeRangeCalendar(scope = 'create') {
+      const { state: rs, ids } = getRangeScope(scope);
+      rs.isOpen = false;
+      rs.selectingEnd = false;
+      if (!rs.end) rs.end = rs.start;
+      updateRangeSummaryUI(scope);
+      const box = byId(ids.box);
+      const trigger = byId(ids.trigger);
       if (box) box.classList.remove('open');
       if (trigger) trigger.classList.remove('open');
     }
 
-    function shiftCalMonth(delta) {
+    function shiftCalMonth(delta, scope = 'create') {
+      const rangeState = getRangeScope(scope).state;
       let m = rangeState.viewMonth + delta;
       let y = rangeState.viewYear;
       if (m < 0) {
@@ -2369,13 +2943,14 @@
       }
       rangeState.viewYear = y;
       rangeState.viewMonth = m;
-      renderRangeCalendar();
+      renderRangeCalendar(scope);
     }
 
-    function renderRangeCalendar() {
-      const titleEl = document.getElementById('calMonthTitle');
-      const gridEl = document.getElementById('calGrid');
-      const guideEl = document.getElementById('calGuideText');
+    function renderRangeCalendar(scope = 'create') {
+      const { state: rangeState, ids } = getRangeScope(scope);
+      const titleEl = byId(ids.title);
+      const gridEl = byId(ids.grid);
+      const guideEl = byId(ids.guide);
       if (!titleEl || !gridEl) return;
 
       const y = rangeState.viewYear;
@@ -2408,13 +2983,14 @@
         if (isStart) cls.push('range-start');
         if (isEnd) cls.push('range-end');
 
-        cellsHtml += `<button type="button" class="${cls.join(' ')}" onclick="selectRangeDate('${iso}')">${day}</button>`;
+        cellsHtml += `<button type="button" class="${cls.join(' ')}" onclick="selectRangeDate('${iso}', '${scope}')">${day}</button>`;
       }
 
       gridEl.innerHTML = cellsHtml;
     }
 
-    function selectRangeDate(iso) {
+    function selectRangeDate(iso, scope = 'create') {
+      const rangeState = getRangeScope(scope).state;
       if (!rangeState.selectingEnd) {
         rangeState.start = iso;
         rangeState.end = iso;
@@ -2438,8 +3014,8 @@
         }
         rangeState.selectingEnd = false;
       }
-      updateRangeSummaryUI();
-      renderRangeCalendar();
+      updateRangeSummaryUI(scope);
+      renderRangeCalendar(scope);
     }
 
     /* ===== 회원 · 세션 (Supabase Auth) ===== */
@@ -2666,7 +3242,11 @@
         INVITE_DECLINED: '이미 거절한 초대입니다.',
         TRIP_NOT_FOUND: '초대된 여행이 삭제되어 합류할 수 없습니다.',
         OWNER_CHANGE_NOT_ALLOWED: '방장은 변경할 수 없습니다.',
-        MEMBER_ADD_NOT_ALLOWED: '동행자는 초대 수락 또는 코드 합류로만 추가할 수 있습니다.'
+        MEMBER_ADD_NOT_ALLOWED: '동행자는 초대 수락 또는 코드 합류로만 추가할 수 있습니다.',
+        NOT_TRIP_OWNER: '방장만 동행자를 내보낼 수 있습니다.',
+        CANNOT_REMOVE_OWNER: '방장은 내보낼 수 없습니다.',
+        MEMBER_NOT_FOUND: '이미 이 여행에서 나간 동행자입니다.',
+        remove_trip_member: '서버에 동행자 내보내기 기능이 아직 없습니다. 07 SQL을 실행해 주세요.'
       };
       const hit = Object.keys(map).find(k => msg.includes(k));
       return hit ? map[hit] : (msg || '요청을 처리하지 못했습니다.');
@@ -3720,10 +4300,11 @@
       closeRangeCalendar();
     }
 
-    function handleCitySearchInput(rawVal) {
+    function handleCitySearchInput(rawVal, scope = 'create') {
+      cityAcScope = CITY_SCOPES[scope] ? scope : 'create';
       const q = (rawVal || '').trim();
-      const listEl = document.getElementById('cityAcList');
-      const pillEl = document.getElementById('verifiedCityPill');
+      const listEl = byId(getCityScopeIds().list);
+      const pillEl = byId(getCityScopeIds().pill);
       if (!listEl) return;
 
       if (!q) {
@@ -3817,7 +4398,7 @@
     }
 
     function renderCityAcDropdown(items, isSearching) {
-      const listEl = document.getElementById('cityAcList');
+      const listEl = byId(getCityScopeIds().list);
       if (!listEl) return;
 
       if (!items.length && !isSearching) {
@@ -3896,9 +4477,10 @@
       if (!picked) return;
       selectedVerifiedCity = { ...picked };
 
-      const cityInp = document.getElementById('inpCity');
-      const listEl = document.getElementById('cityAcList');
-      const pillEl = document.getElementById('verifiedCityPill');
+      const scopeIds = getCityScopeIds();
+      const cityInp = byId(scopeIds.input);
+      const listEl = byId(scopeIds.list);
+      const pillEl = byId(scopeIds.pill);
 
       if (cityInp) cityInp.value = picked.official;
       if (listEl) listEl.classList.remove('open');
@@ -3907,6 +4489,7 @@
         pillEl.classList.add('show');
       }
       showToast(`여행지가 '${picked.official}'(으)로 지정되었습니다.`);
+      if (cityAcScope === 'edit') updateEditTripPreview();
 
       const coords = await resolveCityCoordinates(
         picked.official,
@@ -4065,6 +4648,8 @@
 
       normalizeTripOwnership(trip);
       const editable = canEditTrip(trip);
+      const iAmOwner = isTripOwner(trip) && !trip.demo;
+      const myCode = getMyCode();
       ensureActiveTripCollabChannel(trip);
 
       const dayKeys = Object.keys(trip.days).map(Number).sort((a, b) => a - b);
@@ -4079,11 +4664,18 @@
               <div class="route-name">${escapeHtml(trip.title)}</div>
               <div class="route-dates">${escapeHtml(trip.start)} ~ ${escapeHtml(trip.end)}</div>
             </div>
-            <span class="perm-badge ${editable ? '' : 'readonly'}">${editable ? '편집 가능' : '열람 전용'}</span>
+            ${editable
+              ? `<button type="button" class="trip-edit-btn" onclick="openTripEditModal()">${ICONS.pencil}<span>일정 편집</span></button>`
+              : `<span class="perm-badge readonly">열람 전용</span>`}
           </div>
           <div class="collab-bar">
             <div class="member-avatars">
-              ${trip.members.map(m => `<span class="member-tag">${ICONS.user} ${escapeHtml(displayMemberName(m))}</span>`).join('')}
+              ${trip.members.map((m, i) => {
+                const code = extractMemberCode(m);
+                const isMe = iAmOwner && code && code === myCode;
+                const canRemove = iAmOwner && code && code !== myCode;
+                return `<span class="member-tag">${ICONS.user} ${escapeHtml(displayMemberName(m))}${isMe ? '<span class="member-owner-mark">방장</span>' : ''}${canRemove ? `<button type="button" class="member-x" aria-label="${escapeHtml(displayMemberName(m))} 내보내기" title="동행자 내보내기" onclick="openRemoveMemberModal(${i})">×</button>` : ''}</span>`;
+              }).join('')}
             </div>
             ${editable ? `<button type="button" class="invite-mini-btn" onclick="openInviteModal()">+ 동행자 초대</button>` : ''}
           </div>
@@ -4101,9 +4693,10 @@
       const mapBoxHtml = `
         <div class="inline-map-card">
           <div class="inline-map-header">
-            <span style="font-size:12.5px;font-weight:800;color:var(--green);">DAY ${state.activeDay} 이동 동선 지도</span>
-            <div style="display:flex;align-items:center;gap:6px;">
-              <span style="font-size:11.5px;color:var(--muted);">총 ${stops.length}개 경유지</span>
+            <span class="map-head-label" id="mapHeadLabel">DAY ${state.activeDay} 이동 동선 지도</span>
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              <button type="button" class="map-fit-btn" id="mapFitBtn" onclick="showWholeRoute()">전체 보기</button>
+              <span style="font-size:11.5px;color:var(--muted);" id="mapStopCount">총 ${stops.length}개 경유지</span>
               ${isAdmin() ? `<button type="button" class="map-key-btn" onclick="openKakaoKeyModal()">${kakaoMapState.appKey ? '카카오맵 키 수정' : '카카오맵 연동'}</button>` : ''}
             </div>
           </div>
@@ -4183,14 +4776,199 @@
             ` : ''}
           `).join('')}
           ${editable ? `<button type="button" class="btn btn-sage" style="margin-top:6px;" onclick="openAddStopModal()">+ DAY ${state.activeDay}에 장소 추가</button>` : ''}
+          <div class="route-tail-space" aria-hidden="true"></div>
         `;
+      }
+
+      // 다른 여행·DAY로 바뀌었거나 장소 수가 줄었으면 지도 초점 초기화
+      const focusKey = `${trip.id}:${state.activeDay}`;
+      if (stopFocus.key !== focusKey || (stopFocus.idx !== null && stopFocus.idx >= stops.length)) {
+        stopFocus.key = focusKey;
+        stopFocus.idx = null;
+        stopFocus.source = null;
       }
 
       container.innerHTML = bannerHtml + mapBoxHtml + toolbarHtml + bodyHtml;
       bindStopDragAndDrop(container, editable);
+      bindStopFocus(container);
+      applyStopFocusDom();
+      updateStickyMapAndFocus();
       renderItineraryRouteMap(stops, trip.city);
       updateConsecutiveStopDistances(stops, trip.city);
     }
+
+    /* ===== 내 일정: 지도 고정 + 일정 카드 ↔ 지도 마커 연동 ===== */
+    function getActiveDayStops() {
+      const trip = getActiveTrip();
+      return trip && trip.days ? (trip.days[state.activeDay] || []) : [];
+    }
+
+    // 카드 강조 · 지도 머리글 문구 · '전체 보기' 버튼 상태만 갱신
+    function applyStopFocusDom() {
+      const idx = stopFocus.idx;
+      const stops = getActiveDayStops();
+      document.querySelectorAll('#tab-route .stop-card[data-stop-idx]').forEach(c => {
+        c.classList.toggle('is-active', Number(c.getAttribute('data-stop-idx')) === idx);
+      });
+      const label = document.getElementById('mapHeadLabel');
+      if (label) {
+        if (idx !== null && stops[idx]) {
+          label.innerHTML = `<span class="map-head-num">${idx + 1}</span>${escapeHtml(stops[idx].name || '')}`;
+        } else {
+          label.textContent = `DAY ${state.activeDay} 이동 동선 지도`;
+        }
+      }
+      const fitBtn = document.getElementById('mapFitBtn');
+      if (fitBtn) fitBtn.classList.toggle('show', idx !== null);
+      const countEl = document.getElementById('mapStopCount');
+      if (countEl) countEl.style.display = idx !== null ? 'none' : '';
+    }
+
+    function setActiveStop(idx, source) {
+      const stops = getActiveDayStops();
+      if (idx !== null && (idx < 0 || idx >= stops.length)) idx = null;
+      if (source) stopFocus.source = source;
+      if (stopFocus.idx === idx) return;
+      stopFocus.idx = idx;
+      if (idx === null) stopFocus.source = null;
+      applyStopFocusDom();
+      focusMapOnStop(idx);
+    }
+
+    // 지도에서 해당 마커를 키우고 그 위치로 이동 (카카오맵) / 기본 지도는 마커만 강조
+    function focusMapOnStop(idx, opts = {}) {
+      const map = kakaoMapState.mapInstance;
+      const kakaoVisible = Boolean(map && kakaoMapState.mapContainerEl && kakaoMapState.mapContainerEl.classList.contains('active'));
+
+      if (!kakaoVisible) {
+        const canvas = document.getElementById('routeCanvas');
+        if (canvas && !canvas.classList.contains('hidden-map')) {
+          drawRouteCanvas(kakaoMapState.canvasStops || [], kakaoMapState.canvasCity || '', idx);
+        }
+        return;
+      }
+
+      kakaoMapState.markerEls.forEach((el, i) => {
+        if (!el) return;
+        el.classList.toggle('active', i === idx);
+        el.classList.toggle('dim', idx !== null && i !== idx);
+      });
+      kakaoMapState.markerOverlays.forEach((ov, i) => {
+        if (ov && typeof ov.setZIndex === 'function') ov.setZIndex(i === idx ? 10 : 1);
+      });
+
+      try {
+        if (idx === null) {
+          if (kakaoMapState.routeBounds) map.setBounds(kakaoMapState.routeBounds);
+          else if (kakaoMapState.routeSingle) {
+            map.setCenter(kakaoMapState.routeSingle);
+            map.setLevel(5);
+          }
+          return;
+        }
+        const target = kakaoMapState.markerPoints[idx];
+        if (!target) return;
+        const FOCUS_LEVEL = 4;
+        if (opts.instant) {
+          if (map.getLevel() > FOCUS_LEVEL) map.setLevel(FOCUS_LEVEL);
+          map.setCenter(target);
+          return;
+        }
+        if (map.getLevel() > FOCUS_LEVEL) {
+          map.setLevel(FOCUS_LEVEL, { anchor: target, animate: { duration: 280 } });
+          clearTimeout(focusMapOnStop._t);
+          focusMapOnStop._t = setTimeout(() => {
+            if (stopFocus.idx === idx && kakaoMapState.markerPoints[idx]) map.panTo(kakaoMapState.markerPoints[idx]);
+          }, 300);
+        } else {
+          map.panTo(target);
+        }
+      } catch (e) {}
+    }
+
+    function showWholeRoute() {
+      stopFocus.lockUntil = Date.now() + 600;
+      setActiveStop(null);
+    }
+
+    // 카드를 누르면 그 카드에 초점 + 카드가 지도 바로 아래로 오도록 스크롤
+    function focusStopFromTap(idx) {
+      stopFocus.lockUntil = Date.now() + 900;
+      setActiveStop(idx, 'tap');
+      const card = document.querySelector(`#tab-route .stop-card[data-stop-idx="${idx}"]`);
+      const mapCard = document.querySelector('#tab-route .inline-map-card');
+      if (!card || !mapCard) return;
+      const headerH = document.querySelector('header')?.offsetHeight || 0;
+      const top = window.scrollY + card.getBoundingClientRect().top - (headerH + mapCard.offsetHeight + 14);
+      window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+    }
+
+    function bindStopFocus(container) {
+      container.querySelectorAll('.stop-card[data-stop-idx]').forEach(card => {
+        card.addEventListener('click', e => {
+          if (e.target.closest('button, a, input, textarea, select, .drag-handle')) return;
+          focusStopFromTap(Number(card.getAttribute('data-stop-idx')));
+        });
+      });
+    }
+
+    // 스크롤 위치로 지도 고정 상태와 '지금 보고 있는 카드'를 계산
+    function updateStickyMapAndFocus() {
+      const tab = document.getElementById('tab-route');
+      if (!tab || !tab.classList.contains('active')) return;
+      const mapCard = tab.querySelector('.inline-map-card');
+      if (!mapCard) return;
+
+      const headerH = document.querySelector('header')?.offsetHeight || 0;
+      document.documentElement.style.setProperty('--header-h', `${headerH}px`);
+
+      const rect = mapCard.getBoundingClientRect();
+      const stuck = window.scrollY > 0 && rect.top <= headerH + 1;
+      if (stuck !== mapCard.classList.contains('stuck')) {
+        mapCard.classList.toggle('stuck', stuck);
+        // 지도 높이가 바뀌는 애니메이션이 끝난 뒤 카카오맵 크기 다시 계산
+        clearTimeout(updateStickyMapAndFocus._relayout);
+        updateStickyMapAndFocus._relayout = setTimeout(() => {
+          const map = kakaoMapState.mapInstance;
+          if (map && typeof map.relayout === 'function') {
+            map.relayout();
+            if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
+          }
+        }, 280);
+      }
+
+      if (Date.now() < stopFocus.lockUntil) return;
+      const cards = Array.from(tab.querySelectorAll('.stop-card[data-stop-idx]'));
+      if (!cards.length) return;
+
+      if (!stuck) {
+        // 맨 위로 돌아오면 다시 전체 경로 보기 (카드를 직접 누른 경우는 유지)
+        if (stopFocus.idx !== null && stopFocus.source === 'scroll') setActiveStop(null);
+        return;
+      }
+
+      const focusLine = rect.bottom + 28;
+      let idx = null;
+      for (const c of cards) {
+        if (c.getBoundingClientRect().bottom > focusLine) {
+          idx = Number(c.getAttribute('data-stop-idx'));
+          break;
+        }
+      }
+      if (idx === null) idx = cards.length - 1;
+      setActiveStop(idx, 'scroll');
+    }
+
+    let stickyMapRaf = 0;
+    function onRouteScrollOrResize() {
+      if (stickyMapRaf) return;
+      stickyMapRaf = requestAnimationFrame(() => {
+        stickyMapRaf = 0;
+        updateStickyMapAndFocus();
+      });
+    }
+    window.addEventListener('scroll', onRouteScrollOrResize, { passive: true });
+    window.addEventListener('resize', onRouteScrollOrResize);
 
     async function reorderStopsByDrag(fromIdx, toIdx) {
       if (fromIdx === null || toIdx === null || fromIdx === toIdx) return;
@@ -5497,6 +6275,11 @@
         try { kakaoMapState.polyline.setMap(null); } catch (e) {}
         kakaoMapState.polyline = null;
       }
+      kakaoMapState.markerEls = [];
+      kakaoMapState.markerOverlays = [];
+      kakaoMapState.markerPoints = [];
+      kakaoMapState.routeBounds = null;
+      kakaoMapState.routeSingle = null;
     }
 
     async function renderItineraryRouteMap(stops, city) {
@@ -5580,16 +6363,28 @@
           bounds.extend(latlng);
 
           const isLast = idx === stops.length - 1;
-          const markerContent = `<div class="kakao-marker-badge ${isLast ? 'last-stop' : ''}" title="${escapeHtml(stops[idx].name || '')}">${idx + 1}</div>`;
+          const markerEl = document.createElement('div');
+          markerEl.className = `kakao-marker-badge ${isLast ? 'last-stop' : ''}`;
+          markerEl.title = stops[idx].name || '';
+          markerEl.textContent = String(idx + 1);
+          markerEl.addEventListener('click', () => focusStopFromTap(idx));
 
           const customOverlay = new maps.CustomOverlay({
             position: latlng,
-            content: markerContent,
-            yAnchor: 0.5
+            content: markerEl,
+            xAnchor: 0.5,
+            yAnchor: 0.5,
+            clickable: true,
+            zIndex: 1
           });
           customOverlay.setMap(kakaoMapState.mapInstance);
           kakaoMapState.overlays.push(customOverlay);
+          kakaoMapState.markerEls[idx] = markerEl;
+          kakaoMapState.markerOverlays[idx] = customOverlay;
+          kakaoMapState.markerPoints[idx] = latlng;
         });
+        kakaoMapState.routeBounds = validPoints.length > 1 ? bounds : null;
+        kakaoMapState.routeSingle = validPoints.length === 1 ? validPoints[0] : null;
 
         if (validPoints.length >= 2) {
           kakaoMapState.polyline = new maps.Polyline({
@@ -5608,9 +6403,12 @@
         } else if (validPoints.length > 1) {
           kakaoMapState.mapInstance.setBounds(bounds);
         }
+        // 다시 그려진 경우에도 선택 중이던 장소에 초점 유지
+        if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
         setTimeout(() => {
           if (kakaoMapState.mapInstance && typeof kakaoMapState.mapInstance.relayout === 'function') {
             kakaoMapState.mapInstance.relayout();
+            if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
           }
         }, 80);
       } catch (err) {
@@ -5638,7 +6436,9 @@
       }
     }
 
-    function drawRouteCanvas(stops, city) {
+    function drawRouteCanvas(stops, city, activeIdx = stopFocus.idx) {
+      kakaoMapState.canvasStops = stops;
+      kakaoMapState.canvasCity = city;
       setTimeout(() => {
         const canvas = document.getElementById('routeCanvas');
         if (!canvas) return;
@@ -5724,24 +6524,39 @@
         ctx.stroke();
         ctx.restore();
 
-        pts.forEach((p, i) => {
-          ctx.fillStyle = i === pts.length - 1 ? cssVar('--emerald', '#00B86B') : cssVar('--green', '#315C4C');
+        // 초점 장소는 맨 마지막에 그려서 다른 마커 위로 올라오게 함
+        const hasActive = typeof activeIdx === 'number' && activeIdx >= 0 && activeIdx < pts.length;
+        const drawOrder = pts.map((_, i) => i).filter(i => i !== activeIdx);
+        if (hasActive) drawOrder.push(activeIdx);
+
+        drawOrder.forEach(i => {
+          const p = pts[i];
+          const isActive = hasActive && i === activeIdx;
+          const r = isActive ? 30 : 20;
+          ctx.globalAlpha = hasActive && !isActive ? 0.72 : 1;
+          if (isActive) {
+            ctx.fillStyle = 'rgba(0, 184, 107, 0.22)';
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, r + 16, 0, Math.PI * 2);
+            ctx.fill();
+          }
+          ctx.fillStyle = isActive || i === pts.length - 1 ? cssVar('--emerald', '#00B86B') : cssVar('--green', '#315C4C');
           ctx.beginPath();
-          ctx.arc(p.x, p.y, 20, 0, Math.PI * 2);
+          ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
           ctx.fill();
           ctx.strokeStyle = '#FFFFFF';
-          ctx.lineWidth = 4;
+          ctx.lineWidth = isActive ? 5 : 4;
           ctx.stroke();
 
           ctx.fillStyle = '#FFFFFF';
-          ctx.font = '800 17px sans-serif';
+          ctx.font = isActive ? '800 24px sans-serif' : '800 17px sans-serif';
           ctx.textAlign = 'center';
-          ctx.fillText(String(i + 1), p.x, p.y + 6);
+          ctx.fillText(String(i + 1), p.x, p.y + (isActive ? 8 : 6));
 
           const label = stops[i].name.length > 11 ? stops[i].name.slice(0, 11) + '…' : stops[i].name;
-          ctx.font = '700 15px sans-serif';
+          ctx.font = isActive ? '800 16px sans-serif' : '700 15px sans-serif';
           const tw = ctx.measureText(label).width + 22;
-          const ly = p.y > H * 0.55 ? p.y - 48 : p.y + 28;
+          const ly = p.y > H * 0.55 ? p.y - (isActive ? 62 : 48) : p.y + (isActive ? 40 : 28);
           ctx.fillStyle = '#FFFFFF';
           ctx.beginPath();
           if (typeof ctx.roundRect === 'function') {
@@ -5763,6 +6578,7 @@
           ctx.fillStyle = cssVar('--text', '#1E2421');
           ctx.fillText(label, p.x, ly + 19);
         });
+        ctx.globalAlpha = 1;
         ctx.textAlign = 'left';
       }, 20);
     }
@@ -5771,28 +6587,111 @@
       return state.currentUser ? state.currentUser.code : '';
     }
 
+    // 최근 초대한 친구 목록 (get_my_invite_contacts · 08 SQL)
+    let inviteContactsCache = null;
+
     function openInviteModal() {
       const trip = getActiveTrip();
       if (!ensureCanEdit(trip)) return;
       openModal(`
-        <div class="modal-title">동행자 초대하기</div>
-        <p style="font-size:13.5px;color:var(--muted);line-height:1.5;">
-          친구에게 내 4자리 초대 코드를 공유하거나, 친구의 4자리 코드를 입력하면 알림과 팝업으로 초대가 전송됩니다.
-        </p>
-        <div class="code-box">
-          <div style="font-size:12px;font-weight:700;color:var(--green);">내 4자리 초대 코드</div>
-          <div class="code-val">${getMyCode()}</div>
-          <button type="button" class="btn btn-sage btn-sm" style="margin:0 auto;" onclick="copyText('${getMyCode()}')">코드 복사하기</button>
+        <div class="sheet-head">
+          <div>
+            <div class="modal-title" style="margin-bottom:2px;">동행자 초대하기</div>
+            <div class="sheet-sub">초대받은 친구가 수락하면 함께 편집할 수 있어요.</div>
+          </div>
+          <button type="button" class="sheet-close" aria-label="닫기" onclick="closeModal()">${ICONS.close}</button>
         </div>
-        <div class="field">
-          <label>동행자 4자리 코드 입력</label>
-          <input class="input" id="inviteCodeInp" maxlength="4" placeholder="예: A7K9" style="text-transform:uppercase;letter-spacing:0.15em;font-weight:800;" />
+
+        <div class="invite-section-title">
+          <span>최근 초대한 친구</span>
+          <span class="invite-section-hint">코드 없이 바로 초대</span>
         </div>
-        <div class="modal-actions">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">닫기</button>
-          <button type="button" class="btn btn-primary" onclick="inviteByCode()">초대 알림 보내기</button>
+        <div id="inviteContactsBox" class="invite-contacts">
+          <div class="invite-empty">불러오는 중...</div>
+        </div>
+
+        <div class="invite-section-title" style="margin-top:18px;">
+          <span>코드로 새 친구 초대</span>
+        </div>
+        <div class="field" style="margin-bottom:10px;">
+          <div style="display:flex;gap:8px;">
+            <input class="input" id="inviteCodeInp" maxlength="4" placeholder="친구 코드 예: A7K9" autocomplete="off"
+                   style="text-transform:uppercase;letter-spacing:0.15em;font-weight:800;flex:1;"
+                   onkeydown="if(event.key==='Enter') inviteByCode()" />
+            <button type="button" class="btn btn-primary" id="inviteCodeBtn" style="width:auto;flex-shrink:0;padding:0 18px;" onclick="inviteByCode()">초대</button>
+          </div>
+        </div>
+        <div class="invite-mycode">
+          <span>내 초대 코드 <strong>${escapeHtml(getMyCode())}</strong></span>
+          <button type="button" class="btn btn-sage btn-sm" onclick="copyText('${escapeHtml(getMyCode())}')">복사</button>
         </div>
       `);
+      loadInviteContacts(trip.id);
+    }
+
+    async function loadInviteContacts(tripId) {
+      let rows = null;
+      let missingFn = false;
+      try {
+        rows = await sbRpc('get_my_invite_contacts', {});
+      } catch (e) {
+        missingFn = /get_my_invite_contacts/.test(String(e && e.message));
+      }
+      inviteContactsCache = Array.isArray(rows) ? rows : [];
+      renderInviteContacts(tripId, missingFn);
+    }
+
+    function renderInviteContacts(tripId, missingFn) {
+      const box = document.getElementById('inviteContactsBox');
+      const trip = getActiveTrip();
+      if (!box || !trip || trip.id !== tripId) return;
+
+      if (missingFn) {
+        box.innerHTML = `<div class="invite-empty">서버에 이 기능이 아직 없습니다. 08 SQL을 실행하면 최근 초대한 친구가 여기에 보여요.</div>`;
+        return;
+      }
+      const list = inviteContactsCache || [];
+      if (!list.length) {
+        box.innerHTML = `<div class="invite-empty">아직 초대한 친구가 없어요. 아래에서 코드로 처음 초대하면 다음부터 여기서 바로 초대할 수 있어요.</div>`;
+        return;
+      }
+
+      const memberIds = Array.isArray(trip.memberIds) ? trip.memberIds : [];
+      box.innerHTML = list.map((c, i) => {
+        const isMember = memberIds.includes(c.user_id);
+        const isPending = !isMember && Array.isArray(c.pending_trip_ids) && c.pending_trip_ids.includes(trip.id);
+        let action;
+        if (isMember) action = `<span class="invite-status">동행 중</span>`;
+        else if (isPending) action = `<span class="invite-status pending">수락 대기</span>`;
+        else action = `<button type="button" class="btn btn-primary btn-sm invite-quick-btn" id="inviteQuickBtn${i}" onclick="inviteContact(${i})">초대</button>`;
+        return `
+          <div class="invite-contact ${isMember ? 'is-member' : ''}">
+            <span class="invite-avatar">${escapeHtml((c.nickname || '?')[0])}</span>
+            <span class="invite-name">${escapeHtml(c.nickname || '')}</span>
+            ${action}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function inviteContact(idx) {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+      const c = (inviteContactsCache || [])[idx];
+      if (!c) return;
+      const btn = document.getElementById(`inviteQuickBtn${idx}`);
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '보내는 중';
+      }
+      const ok = await sendTripInvite(trip, { user_id: c.user_id, nickname: c.nickname, code: c.code });
+      if (ok) {
+        c.pending_trip_ids = Array.from(new Set([...(c.pending_trip_ids || []), trip.id]));
+        renderInviteContacts(trip.id, false);
+      } else if (btn) {
+        btn.disabled = false;
+        btn.textContent = '초대';
+      }
     }
 
     async function inviteByCode() {
@@ -5808,10 +6707,6 @@
 
       const trip = getActiveTrip();
       if (!ensureCanEdit(trip)) return;
-      if (trip.demo) {
-        showToast('테스트용 데모 일정에는 초대할 수 없습니다.');
-        return;
-      }
 
       let found = null;
       try {
@@ -5822,16 +6717,42 @@
         showToast('해당 코드의 회원을 찾을 수 없습니다. (아직 새 버전으로 로그인하지 않은 회원일 수 있어요)');
         return;
       }
+
+      const btn = document.getElementById('inviteCodeBtn');
+      if (btn) btn.disabled = true;
+      const ok = await sendTripInvite(trip, found);
+      if (btn) btn.disabled = false;
+      if (!ok) return;
+
+      const inp = document.getElementById('inviteCodeInp');
+      if (inp) inp.value = '';
+      // 방금 초대한 친구를 '최근 초대한 친구' 맨 위에 바로 반영
+      if (Array.isArray(inviteContactsCache)) {
+        inviteContactsCache = inviteContactsCache.filter(c => c.user_id !== found.user_id);
+        inviteContactsCache.unshift({
+          user_id: found.user_id, nickname: found.nickname, code: found.code,
+          last_invited_at: new Date().toISOString(), pending_trip_ids: [trip.id]
+        });
+        renderInviteContacts(trip.id, false);
+      }
+    }
+
+    // 초대 알림 발송 (코드 초대 · 최근 친구 초대 공통). 받는 사람은 지금처럼 수락/거절
+    async function sendTripInvite(trip, found) {
+      if (trip.demo) {
+        showToast('테스트용 데모 일정에는 초대할 수 없습니다.');
+        return false;
+      }
       if (Array.isArray(trip.memberIds) && trip.memberIds.includes(found.user_id)) {
         showToast(`${found.nickname}님은 이미 이 여행의 동행자입니다.`);
-        return;
+        return false;
       }
 
       const label = `${found.nickname}(${found.code})`;
       const synced = await syncTripToSupabase(trip);
       if (!synced) {
         showToast('여행을 먼저 저장하지 못했습니다. 연결 상태를 확인해 주세요.');
-        return;
+        return false;
       }
 
       try {
@@ -5839,9 +6760,9 @@
           method: 'POST',
           headers: { 'Prefer': 'return=minimal' },
           body: {
-            id: 'notif_' + Date.now() + '_' + code,
+            id: 'notif_' + Date.now() + '_' + found.code,
             to_user_id: found.user_id,
-            to_code: code,
+            to_code: found.code,
             from_user_id: getCurrentActorId(),
             from_name: getCurrentActorLabel(),
             trip_id: trip.id,
@@ -5853,7 +6774,7 @@
         });
       } catch (e) {
         showToast(`초대를 보내지 못했습니다: ${friendlyDbError(e)}`);
-        return;
+        return false;
       }
 
       ingestIncomingNotification({
@@ -5864,12 +6785,91 @@
         read: false
       }, false);
 
-      closeModal();
-      renderActiveTab();
       showInAppAlertBanner(
-        `${label}님 초대 완료`,
+        `${displayMemberName(label)}님 초대 완료`,
         `상대방이 초대를 수락하면 함께 실시간 편집할 수 있습니다.`
       );
+      return true;
+    }
+
+    /* ===== 동행자 내보내기 (방장 전용) ===== */
+    function extractMemberCode(label) {
+      const m = String(label || '').match(/\(([A-Z0-9]{4})\)\s*$/);
+      return m ? m[1] : '';
+    }
+
+    function openRemoveMemberModal(idx) {
+      const trip = getActiveTrip();
+      if (!trip || !isTripOwner(trip)) {
+        showToast('방장만 동행자를 내보낼 수 있습니다.');
+        return;
+      }
+      const label = trip.members[idx];
+      if (!label || !extractMemberCode(label)) return;
+      const name = displayMemberName(label);
+      openModal(`
+        <div style="text-align:center;padding:4px 0 2px;">
+          <div class="empty-icon" style="width:54px;height:54px;border-radius:18px;margin-bottom:12px;background:#FDECEC;color:var(--danger);">${ICONS.leave}</div>
+          <div class="modal-title" style="margin-bottom:6px;">${escapeHtml(name)}님을 내보낼까요?</div>
+          <p style="font-size:13.5px;color:var(--muted);line-height:1.55;">
+            <strong>${escapeHtml(trip.title)}</strong> 동행자 목록에서 빠지고,<br/>
+            더 이상 이 일정을 보거나 편집할 수 없어요.<br/>
+            다시 함께하려면 새로 초대해야 합니다.
+          </p>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-danger" id="removeMemberBtn" onclick="removeTripMember(${idx})">내보내기</button>
+        </div>
+      `);
+    }
+
+    async function removeTripMember(idx) {
+      const trip = getActiveTrip();
+      if (!trip || !isTripOwner(trip)) {
+        showToast('방장만 동행자를 내보낼 수 있습니다.');
+        return;
+      }
+      const label = trip.members[idx];
+      const code = extractMemberCode(label);
+      if (!code) return;
+      const name = displayMemberName(label);
+
+      const btn = document.getElementById('removeMemberBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '내보내는 중...';
+      }
+
+      let result = null;
+      try {
+        result = await sbRpc('remove_trip_member', { p_trip_id: trip.id, p_member_code: code });
+      } catch (e) {
+        closeModal();
+        showToast(friendlyDbError(e));
+        return;
+      }
+
+      trip.members = (trip.members || []).filter(m => extractMemberCode(m) !== code);
+      if (result && result.removed_user_id) {
+        trip.memberIds = (trip.memberIds || []).filter(id => id !== result.removed_user_id);
+      }
+      if (result && result.updated_at) trip.updatedAt = result.updated_at;
+      saveState();
+      closeModal();
+      renderActiveTab();
+
+      // 다른 동행자 화면도 DB에서 다시 읽도록 '수정됨' 신호 전송
+      if (activeTripCollabChannel && activeCollabTripId === trip.id) {
+        try {
+          activeTripCollabChannel.send({
+            type: 'broadcast',
+            event: 'trip_patch',
+            payload: { tripId: trip.id, editorId: getCurrentActorId(), editorLabel: getCurrentActorLabel(), updatedAt: trip.updatedAt }
+          });
+        } catch (e) {}
+      }
+      showToast(`${name}님을 동행자에서 내보냈습니다.`);
     }
 
     function openJoinModal() {
@@ -5949,6 +6949,268 @@
       closeModal();
       renderActiveTab();
       showToast('일정 이름이 변경되었습니다.');
+    }
+
+    /* ===== 일정 편집 시트 (새 여행 레이아웃) ===== */
+    const PEOPLE_OPTIONS = ['혼자 (1명)', '2명 (커플/친구)', '3~4명 (소그룹)', '5명 이상 (단체/가족)'];
+
+    function calcDayCount(start, end) {
+      const d1 = parseIsoLocal(start);
+      const d2 = parseIsoLocal(end || start);
+      const n = Math.round((d2 - d1) / 86400000) + 1;
+      return isNaN(n) ? 1 : Math.max(1, Math.min(10, n));
+    }
+
+    // 줄어든 기간 밖으로 밀려나는 DAY와 장소 수
+    function computeEditDayRemoval(trip, dayCount) {
+      const removedDays = [];
+      let stops = 0;
+      Object.keys(trip.days || {}).map(Number).filter(k => k > dayCount).sort((a, b) => a - b).forEach(k => {
+        const n = Array.isArray(trip.days[k]) ? trip.days[k].length : 0;
+        if (n > 0) {
+          removedDays.push(k);
+          stops += n;
+        }
+      });
+      return { removedDays, stops };
+    }
+
+    function openTripEditModal() {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+
+      selectedVerifiedCity = null;
+      cityAcResults = [];
+      cityAcScope = 'edit';
+
+      const startIso = (trip.start || '').slice(0, 10) || toIsoLocal(new Date().getFullYear(), new Date().getMonth(), new Date().getDate());
+      const endIso = (trip.end || '').slice(0, 10) || startIso;
+      const viewDate = parseIsoLocal(startIso);
+      Object.assign(editRangeState, {
+        start: startIso,
+        end: endIso,
+        selectingEnd: false,
+        viewYear: viewDate.getFullYear(),
+        viewMonth: viewDate.getMonth(),
+        isOpen: false
+      });
+
+      const peopleOpts = PEOPLE_OPTIONS.includes(trip.people) || !trip.people
+        ? PEOPLE_OPTIONS
+        : [trip.people, ...PEOPLE_OPTIONS];
+
+      openModal(`
+        <div class="sheet-head">
+          <div>
+            <div class="modal-title" style="margin-bottom:2px;">일정 편집</div>
+            <div class="sheet-sub">저장하면 함께하는 동행자 화면에도 바로 반영돼요.</div>
+          </div>
+          <button type="button" class="sheet-close" aria-label="닫기" onclick="closeModal()">${ICONS.close}</button>
+        </div>
+
+        <div class="edit-preview">
+          <div class="edit-preview-city" id="editPrevCity"></div>
+          <div class="edit-preview-title" id="editPrevTitle"></div>
+          <div class="edit-preview-chips" id="editPrevChips"></div>
+        </div>
+
+        <div class="field ac-wrap">
+          <label>여행지 (도시 / 행정구역) *</label>
+          <input class="input" id="editCity" autocomplete="off"
+                 value="${escapeHtml(trip.city || '')}"
+                 placeholder="예: 서울, 제주, 부산, 수지, 도쿄"
+                 oninput="handleCitySearchInput(this.value, 'edit'); updateEditTripPreview()" />
+          <div class="ac-list" id="editCityAcList"></div>
+          <div class="verified-city-pill" id="editVerifiedCityPill"></div>
+        </div>
+
+        <div class="field">
+          <label>여행 제목 (비워두면 자동 설정)</label>
+          <input class="input" id="editTitle" autocomplete="off" maxlength="40"
+                 value="${escapeHtml(trip.title || '')}"
+                 placeholder="예: 우리끼리 봄 서울 힐링 여행"
+                 oninput="updateEditTripPreview()" />
+        </div>
+
+        <div class="field">
+          <label>여행 기간 (출발일 ~ 도착일)</label>
+          <button type="button" class="range-trigger" id="editRangeTriggerBtn" onclick="toggleRangeCalendar('edit')">
+            <div class="range-col">
+              <div class="range-sub">출발일</div>
+              <div class="range-date-txt" id="editDispStartDate">-</div>
+            </div>
+            <span class="range-sep">→</span>
+            <div class="range-col">
+              <div class="range-sub">도착일</div>
+              <div class="range-date-txt" id="editDispEndDate">-</div>
+            </div>
+            <span class="range-nights-badge" id="editDispNightsBadge">1박 2일</span>
+          </button>
+          <div class="range-cal-box" id="editRangeCalBox">
+            <div class="cal-header">
+              <button type="button" class="cal-nav-btn" aria-label="이전 달" onclick="shiftCalMonth(-1, 'edit')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+              </button>
+              <div class="cal-month-title" id="editCalMonthTitle"></div>
+              <button type="button" class="cal-nav-btn" aria-label="다음 달" onclick="shiftCalMonth(1, 'edit')">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+              </button>
+            </div>
+            <div class="cal-weekdays">
+              <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+            </div>
+            <div class="cal-grid" id="editCalGrid"></div>
+            <div class="cal-footer">
+              <span id="editCalGuideText">출발일과 도착일을 순서대로 터치하세요 (최대 10일)</span>
+              <button type="button" class="btn btn-primary btn-sm" onclick="closeRangeCalendar('edit')">완료</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="field">
+          <label>동행 인원</label>
+          <select id="editPeople" onchange="updateEditTripPreview()">
+            ${peopleOpts.map(p => `<option value="${escapeHtml(p)}" ${p === trip.people ? 'selected' : ''}>${escapeHtml(p)}</option>`).join('')}
+          </select>
+        </div>
+
+        <div class="edit-warn" id="editDayWarn"></div>
+
+        <div class="edit-sheet-actions">
+          <button type="button" class="btn btn-outline" style="flex:0 0 34%;" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-primary" id="editSaveBtn" onclick="saveTripEdit()">변경 저장</button>
+        </div>
+      `);
+
+      updateRangeSummaryUI('edit');
+    }
+
+    // 편집 시트 상단 미리보기 · 장소 삭제 경고 · 저장 버튼 상태 갱신
+    function updateEditTripPreview() {
+      const trip = getActiveTrip();
+      const cityEl = document.getElementById('editPrevCity');
+      const titleEl = document.getElementById('editPrevTitle');
+      const chipsEl = document.getElementById('editPrevChips');
+      if (!trip || !cityEl || !titleEl || !chipsEl) return;
+
+      const cityRaw = (document.getElementById('editCity')?.value || '').trim();
+      const cityChanged = cityRaw !== (trip.city || '');
+      const cityOk = !cityChanged || (selectedVerifiedCity && selectedVerifiedCity.official === cityRaw);
+      const shownCity = cityOk ? (cityRaw || trip.city) : trip.city;
+      const people = document.getElementById('editPeople')?.value || trip.people || '';
+      const dayCount = calcDayCount(editRangeState.start, editRangeState.end);
+      const oldDayCount = Math.max(1, ...Object.keys(trip.days || {}).map(Number).filter(n => !isNaN(n)));
+      const titleRaw = (document.getElementById('editTitle')?.value || '').trim();
+      const autoTitle = `${getCityCoreKeyword(shownCity)} ${dayCount === 1 ? '당일치기' : formatNightsLabel(dayCount)} 여행`;
+
+      cityEl.textContent = `${shownCity || '여행지 미정'} · ${people}`;
+      titleEl.textContent = titleRaw || autoTitle;
+
+      const dateChanged = editRangeState.start !== (trip.start || '') || (editRangeState.end || editRangeState.start) !== (trip.end || '');
+      const chips = [
+        { txt: `${formatKoreanShortDate(editRangeState.start)} ~ ${formatKoreanShortDate(editRangeState.end || editRangeState.start)}`, changed: dateChanged },
+        { txt: formatNightsLabel(dayCount), changed: dayCount !== oldDayCount },
+        { txt: `DAY ${dayCount}개`, changed: dayCount !== oldDayCount }
+      ];
+      if (cityChanged && !cityOk) chips.push({ txt: '여행지는 목록에서 선택해 주세요', changed: true });
+      chipsEl.innerHTML = chips.map(c => `<span class="edit-preview-chip ${c.changed ? 'changed' : ''}">${escapeHtml(c.txt)}</span>`).join('');
+
+      const warnEl = document.getElementById('editDayWarn');
+      const saveBtn = document.getElementById('editSaveBtn');
+      const removal = computeEditDayRemoval(trip, dayCount);
+      if (warnEl) {
+        if (removal.stops > 0) {
+          const dayTxt = removal.removedDays.map(d => `DAY ${d}`).join(', ');
+          warnEl.innerHTML = `${ICONS.warn}<span>기간이 ${dayCount}일로 줄어 ${escapeHtml(dayTxt)}에 담긴 장소 ${removal.stops}곳이 삭제됩니다.</span>`;
+          warnEl.classList.add('show');
+        } else {
+          warnEl.classList.remove('show');
+          warnEl.innerHTML = '';
+        }
+      }
+      if (saveBtn) {
+        saveBtn.classList.toggle('btn-danger', removal.stops > 0);
+        saveBtn.classList.toggle('btn-primary', removal.stops === 0);
+        saveBtn.textContent = removal.stops > 0 ? `장소 ${removal.stops}곳 삭제하고 저장` : '변경 저장';
+      }
+    }
+
+    async function saveTripEdit() {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+
+      const cityInp = document.getElementById('editCity');
+      const rawCity = (cityInp?.value || '').trim();
+      let city = trip.city;
+      let cityLat = trip.cityLat;
+      let cityLon = trip.cityLon;
+
+      if (rawCity !== (trip.city || '')) {
+        const dbHit = OFFICIAL_REGIONS_DB.find(r => r.official.replace(/\s+/g, '') === rawCity.replace(/\s+/g, ''));
+        if ((!selectedVerifiedCity || selectedVerifiedCity.official !== rawCity) && dbHit) {
+          selectedVerifiedCity = { ...dbHit };
+        }
+        if (!rawCity || !selectedVerifiedCity || selectedVerifiedCity.official !== rawCity) {
+          showToast('연관 검색 목록에서 실제 여행지를 선택해 주세요.');
+          if (cityInp) {
+            cityInp.focus();
+            handleCitySearchInput(rawCity, 'edit');
+          }
+          return;
+        }
+        city = selectedVerifiedCity.official;
+        const fallback = typeof selectedVerifiedCity.lat === 'number' && typeof selectedVerifiedCity.lon === 'number'
+          ? { lat: selectedVerifiedCity.lat, lon: selectedVerifiedCity.lon }
+          : null;
+        const coords = await resolveCityCoordinates(city, fallback);
+        cityLat = coords ? coords.lat : null;
+        cityLon = coords ? coords.lon : null;
+      }
+
+      const start = editRangeState.start || trip.start;
+      const end = editRangeState.end || start;
+      const dayCount = calcDayCount(start, end);
+      const people = document.getElementById('editPeople')?.value || trip.people;
+      const titleRaw = (document.getElementById('editTitle')?.value || '').trim();
+      const title = titleRaw || `${getCityCoreKeyword(city)} ${dayCount === 1 ? '당일치기' : formatNightsLabel(dayCount)} 여행`;
+
+      const nothingChanged = city === trip.city && title === trip.title && start === trip.start &&
+        end === trip.end && people === trip.people;
+      if (nothingChanged) {
+        closeModal();
+        showToast('변경된 내용이 없습니다.');
+        return;
+      }
+
+      const removal = computeEditDayRemoval(trip, dayCount);
+      const newDays = {};
+      for (let d = 1; d <= dayCount; d++) {
+        newDays[d] = Array.isArray(trip.days[d]) ? trip.days[d] : [];
+      }
+
+      const saveBtn = document.getElementById('editSaveBtn');
+      if (saveBtn) {
+        saveBtn.disabled = true;
+        saveBtn.textContent = '저장 중...';
+      }
+
+      trip.city = city;
+      trip.cityLat = cityLat;
+      trip.cityLon = cityLon;
+      trip.title = title;
+      trip.start = start;
+      trip.end = end;
+      trip.people = people;
+      trip.days = newDays;
+      if (state.activeDay > dayCount) state.activeDay = 1;
+
+      selectedVerifiedCity = null;
+      await commitTripEdit(trip);
+      closeModal();
+      renderActiveTab();
+      showToast(removal.stops > 0
+        ? `일정을 수정했습니다. (장소 ${removal.stops}곳 삭제)`
+        : '여행 일정 정보가 수정되었습니다.');
     }
 
     function confirmDeleteTrip(id) {
@@ -6149,7 +7411,7 @@
                 <div style="font-size:18px;font-weight:800;">${escapeHtml(u.nickname)}</div>
                 <div style="font-size:12.5px;color:var(--muted);">아이디: ${escapeHtml(u.userId)}</div>
               </div>
-              <button type="button" class="btn btn-sage btn-sm" onclick="openNicknameModal()">닉네임 변경</button>
+              <button type="button" class="btn btn-sage btn-sm" onclick="openAccountEditMenu()">정보 수정</button>
             </div>
 
             <div class="code-box">
@@ -6161,9 +7423,7 @@
             </div>
 
             <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">
-              <button type="button" class="btn btn-sage" onclick="openChangePasswordModal(false)">비밀번호 변경</button>
               <button type="button" class="btn btn-outline" onclick="confirmLogout()">로그아웃</button>
-              <button type="button" class="btn btn-danger" onclick="confirmDeleteAccount()">계정 탈퇴</button>
             </div>
           </div>
           ${u.role === 'admin' ? supabaseCardHtml : ''}
@@ -6244,6 +7504,47 @@
       }
     }
 
+    // 정보 수정 메뉴: 닉네임 변경 · 비밀번호 변경 · 계정 탈퇴
+    function openAccountEditMenu() {
+      if (!state.currentUser) return;
+      const u = state.currentUser;
+      openModal(`
+        <div class="sheet-head">
+          <div>
+            <div class="modal-title" style="margin-bottom:2px;">정보 수정</div>
+            <div class="sheet-sub">아이디 ${escapeHtml(u.userId)} · 변경할 항목을 선택하세요</div>
+          </div>
+          <button type="button" class="sheet-close" aria-label="닫기" onclick="closeModal()">${ICONS.close}</button>
+        </div>
+        <div class="menu-list">
+          <button type="button" class="menu-row" onclick="openNicknameModal()">
+            <span class="menu-ico">${ICONS.userEdit}</span>
+            <span class="menu-txt">
+              <span class="menu-title">닉네임 변경</span>
+              <span class="menu-sub">현재 닉네임: ${escapeHtml(u.nickname)}</span>
+            </span>
+            <span class="menu-chev">${ICONS.chevron}</span>
+          </button>
+          <button type="button" class="menu-row" onclick="openChangePasswordModal(false)">
+            <span class="menu-ico">${ICONS.lock}</span>
+            <span class="menu-txt">
+              <span class="menu-title">비밀번호 변경</span>
+              <span class="menu-sub">현재 비밀번호 확인 후 새 비밀번호로 변경</span>
+            </span>
+            <span class="menu-chev">${ICONS.chevron}</span>
+          </button>
+          <button type="button" class="menu-row danger" onclick="confirmDeleteAccount()">
+            <span class="menu-ico">${ICONS.leave}</span>
+            <span class="menu-txt">
+              <span class="menu-title">계정 탈퇴</span>
+              <span class="menu-sub">계정 정보와 초대 코드가 삭제됩니다</span>
+            </span>
+            <span class="menu-chev">${ICONS.chevron}</span>
+          </button>
+        </div>
+      `);
+    }
+
     function openNicknameModal() {
       if (!state.currentUser) return;
       openModal(`
@@ -6257,7 +7558,7 @@
           <div class="error-text" id="nickErr"></div>
         </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-outline" onclick="openAccountEditMenu()">뒤로</button>
           <button type="button" class="btn btn-primary" id="nickSaveBtn" onclick="changeNickname()">변경 저장</button>
         </div>
       `);
@@ -6358,7 +7659,7 @@
         <div class="modal-actions">
           ${forced
             ? `<button type="button" class="btn btn-outline" onclick="logout()">로그아웃</button>`
-            : `<button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>`}
+            : `<button type="button" class="btn btn-outline" onclick="openAccountEditMenu()">뒤로</button>`}
           <button type="button" class="btn btn-primary" id="pwSaveBtn" onclick="submitPasswordChange(${forced ? 'true' : 'false'})">비밀번호 변경</button>
         </div>
       `, { locked: Boolean(forced) });
@@ -6514,8 +7815,15 @@
           탈퇴하면 계정 정보와 개인 초대 코드가 삭제됩니다.<br/>
           내가 방장인 여행은 다음 동행자에게 넘어가고, 동행자가 없는 여행은 삭제됩니다. 정말 탈퇴하시겠습니까?
         </p>
+        <div class="field" style="margin-top:14px;margin-bottom:0;">
+          <label>본인 확인을 위해 현재 비밀번호를 입력해 주세요</label>
+          <input class="input" type="password" id="deleteAccPwInp" autocomplete="current-password" placeholder="현재 비밀번호"
+                 oninput="document.getElementById('deleteAccPwErr').classList.remove('show')"
+                 onkeydown="if(event.key==='Enter') deleteAccount()" />
+          <div class="error-text" id="deleteAccPwErr"></div>
+        </div>
         <div class="modal-actions">
-          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-outline" onclick="openAccountEditMenu()">뒤로</button>
           <button type="button" class="btn btn-danger" id="deleteAccBtn" onclick="deleteAccount()">계정 탈퇴</button>
         </div>
       `);
@@ -6524,9 +7832,37 @@
     async function deleteAccount() {
       if (!state.currentUser) return;
       const btn = document.getElementById('deleteAccBtn');
-      if (btn) btn.disabled = true;
+      const pw = document.getElementById('deleteAccPwInp')?.value || '';
+      if (!pw) {
+        showFieldError('deleteAccPwErr', '현재 비밀번호를 입력해 주세요.');
+        document.getElementById('deleteAccPwInp')?.focus();
+        return;
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '확인 중...';
+      }
       const uid = getCurrentActorId();
       const loginId = state.currentUser.userId;
+
+      // 현재 비밀번호로 본인 확인 (틀리면 탈퇴하지 않음)
+      try {
+        const client = await getSupabaseClient();
+        if (!client) throw new Error('로그인 모듈을 불러오지 못했습니다. 네트워크를 확인해 주세요.');
+        const email = await toAuthEmail(loginId);
+        const { data, error } = await client.auth.signInWithPassword({ email, password: pw });
+        if (error) throw new Error('현재 비밀번호가 일치하지 않습니다.');
+        if (data && data.session) authSession = data.session;
+      } catch (e) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '계정 탈퇴';
+        }
+        showFieldError('deleteAccPwErr', e.message || '비밀번호를 확인하지 못했습니다.');
+        return;
+      }
+
+      if (btn) btn.textContent = '탈퇴 처리 중...';
       try {
         await callEdgeFunction('account', { action: 'delete' }, true);
       } catch (e) {
