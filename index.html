@@ -1766,6 +1766,10 @@
       white-space: nowrap;
     }
 
+    #toast.raised {
+      bottom: 150px;
+    }
+
     #toast.show {
       opacity: 1;
       transform: translateX(-50%) translateY(0);
@@ -1827,6 +1831,550 @@
 
     .stop-num {
       box-shadow: 0 0 0 4px var(--sage);
+    }
+
+    /* ===== 순서 편집 모드 ===== */
+    /* 지도 머리글(고정 영역)에 있어서 스크롤 중에도 항상 누를 수 있음 */
+    .reorder-open-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      height: 26px;
+      border: none;
+      border-radius: 8px;
+      padding: 0 9px;
+      background: var(--green);
+      color: #FFFFFF;
+      font-size: 11.5px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .reorder-open-btn:active {
+      transform: scale(0.96);
+    }
+
+    .hint-bar {
+      gap: 8px;
+    }
+
+    .reorder-head {
+      position: sticky;
+      top: var(--header-h, 63px);
+      z-index: 20;
+      background: var(--bg);
+      padding: 4px 0 10px;
+      margin-bottom: 2px;
+      /* 양옆 여백까지 배경으로 덮어 밑으로 지나가는 줄이 비치지 않게 */
+      box-shadow: 0 0 0 16px var(--bg);
+      clip-path: inset(-16px -16px 0 -16px);
+    }
+
+    .reorder-head-card {
+      background: linear-gradient(135deg, var(--banner-from) 0%, var(--banner-to) 100%);
+      color: #FFFFFF;
+      border-radius: 18px;
+      padding: 12px 12px 10px 16px;
+      box-shadow: 0 10px 24px rgba(35, 68, 56, 0.22);
+    }
+
+    .reorder-head-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .reorder-head-sub {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .reorder-head-sub .reorder-sub {
+      margin-top: 0;
+      min-width: 0;
+    }
+
+    .reorder-head-sub strong {
+      font-weight: 800;
+      opacity: 1;
+    }
+
+    .reorder-undo-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      height: 32px;
+      padding: 0 11px;
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.12);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .reorder-undo-btn:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
+
+    .reorder-undo-btn:not(:disabled):active {
+      transform: scale(0.95);
+    }
+
+    /* 순서 편집 중 지도: 평소(210px)보다 크게, 화면 높이에 맞춰 조절 */
+    .reorder-map {
+      margin-top: 8px;
+      background: #FFFFFF;
+      border: 1px solid var(--sage-dark);
+      border-radius: 18px;
+      padding: 8px;
+      box-shadow: 0 10px 22px rgba(35, 68, 56, 0.14);
+    }
+
+    /* 화면 높이에 맞춰: 보통 휴대폰에서는 크게(최대 320px), 아주 작은 화면에서는
+       목록이 2~3줄은 보이도록 지도를 줄임 */
+    .reorder-map .map-stage {
+      height: clamp(120px, min(34vh, calc(100vh - 490px)), 320px);
+      height: clamp(120px, min(34dvh, calc(100dvh - 490px)), 320px);
+    }
+
+    .reorder-row {
+      cursor: pointer;
+    }
+
+    .reorder-row.is-selected {
+      box-shadow: 0 6px 16px rgba(35, 68, 56, 0.16), inset 4px 0 0 var(--emerald), 0 0 0 2px var(--emerald);
+    }
+
+    .reorder-row.is-selected .reorder-num {
+      background: var(--emerald);
+    }
+
+    .reorder-title {
+      font-size: 17px;
+      font-weight: 800;
+    }
+
+    .reorder-sub {
+      font-size: 12px;
+      opacity: 0.85;
+      margin-top: 3px;
+      line-height: 1.45;
+    }
+
+    .reorder-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .reorder-cancel-btn,
+    .reorder-done-btn {
+      border: none;
+      border-radius: 12px;
+      min-height: 40px;
+      padding: 0 14px;
+      font-size: 13.5px;
+      font-weight: 800;
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .reorder-cancel-btn {
+      background: rgba(255, 255, 255, 0.16);
+      color: #FFFFFF;
+    }
+
+    .reorder-done-btn {
+      background: #FFFFFF;
+      color: var(--green);
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.16);
+    }
+
+    .reorder-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding-bottom: 24px;
+    }
+
+    .reorder-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-height: 60px;
+      padding: 8px 8px 8px 12px;
+      background: #FFFFFF;
+      border-radius: 14px;
+      box-shadow: 0 4px 12px rgba(49, 92, 76, 0.08), inset 4px 0 0 var(--emerald);
+      transition: box-shadow 0.2s ease, background 0.3s ease;
+      position: relative;
+    }
+
+    .reorder-row.dragging {
+      z-index: 5;
+      background: var(--tint);
+      box-shadow: 0 16px 32px rgba(35, 68, 56, 0.25), inset 4px 0 0 var(--emerald), 0 0 0 2px var(--emerald);
+      transition: none;
+    }
+
+    .reorder-row.just-moved {
+      background: #E3F7EE;
+    }
+
+    .reorder-num {
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: var(--green);
+      color: #FFFFFF;
+      font-size: 12px;
+      font-weight: 800;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .reorder-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .reorder-name {
+      font-size: 14.5px;
+      font-weight: 800;
+      color: var(--text);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reorder-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      margin-top: 1px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .reorder-arrow {
+      width: 36px;
+      height: 36px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--green);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: pointer;
+    }
+
+    .reorder-arrow:disabled {
+      color: var(--border);
+      cursor: default;
+    }
+
+    .reorder-handle {
+      width: 40px;
+      height: 44px;
+      border-radius: 10px;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    .reorder-row.dragging .reorder-handle {
+      cursor: grabbing;
+      color: var(--green);
+    }
+
+    /* ===== 문의하기 · 관리자 문의함 ===== */
+    .fb-admin-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .fb-count {
+      font-size: 11px;
+      font-weight: 800;
+      color: #FFFFFF;
+      background: var(--danger);
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+
+    .fb-filter {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 5px;
+      background: var(--sage);
+      padding: 4px;
+      border-radius: 12px;
+      margin-bottom: 10px;
+    }
+
+    .fb-filter-btn {
+      border: none;
+      background: transparent;
+      border-radius: 9px;
+      height: 32px;
+      font-size: 12.5px;
+      font-weight: 800;
+      color: var(--green);
+      font-family: inherit;
+      cursor: pointer;
+    }
+
+    .fb-filter-btn.active {
+      background: #FFFFFF;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.07);
+    }
+
+    .fb-item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 12px;
+      margin-bottom: 8px;
+      background: #FFFFFF;
+    }
+
+    .fb-item.is-done {
+      background: var(--bg);
+    }
+
+    .fb-item-top {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      margin-bottom: 6px;
+    }
+
+    .fb-cat {
+      font-size: 11px;
+      font-weight: 800;
+      color: var(--green);
+      background: var(--sage);
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+
+    .fb-status {
+      font-size: 11px;
+      font-weight: 800;
+      color: #8A6A00;
+      background: #FFF6D6;
+      padding: 2px 8px;
+      border-radius: 99px;
+    }
+
+    .fb-status.done {
+      color: #0D7A4B;
+      background: #E3F7EE;
+    }
+
+    .fb-author {
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--text);
+    }
+
+    .fb-date {
+      font-size: 11px;
+      color: var(--muted);
+      margin-left: auto;
+      white-space: nowrap;
+    }
+
+    .fb-content {
+      font-size: 13px;
+      color: var(--text);
+      line-height: 1.55;
+      white-space: pre-wrap;
+      word-break: break-word;
+      -webkit-user-select: text;
+      user-select: text;
+    }
+
+    .fb-content.clamp {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+      color: var(--muted);
+    }
+
+    .fb-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      margin-top: 9px;
+    }
+
+    /* ===== 가까운 순 정렬 버튼 ===== */
+    .nearest-sort-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      flex-shrink: 0;
+      height: 30px;
+      padding: 0 10px;
+      border: 1px solid var(--sage-dark);
+      border-radius: 99px;
+      background: #FFFFFF;
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      font-family: inherit;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .nearest-sort-btn:active {
+      transform: scale(0.96);
+    }
+
+    .nearest-sort-btn:disabled {
+      opacity: 0.6;
+      cursor: default;
+    }
+
+    /* ===== 지도 크게 보기 ===== */
+    .map-expand-btn {
+      position: absolute;
+      right: 10px;
+      bottom: 10px;
+      z-index: 12;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      height: 34px;
+      padding: 0 12px;
+      border: 1px solid var(--sage-dark);
+      border-radius: 99px;
+      background: rgba(255, 255, 255, 0.96);
+      color: var(--green);
+      font-size: 12px;
+      font-weight: 800;
+      font-family: inherit;
+      box-shadow: 0 4px 12px rgba(20, 28, 24, 0.18);
+      cursor: pointer;
+      transition: transform 0.12s ease, opacity 0.2s ease;
+    }
+
+    .map-expand-btn:active {
+      transform: scale(0.95);
+    }
+
+    /* 전환 직후 잠깐 잠금: 흐리게 보여서 '지금은 안 눌린다'는 걸 알 수 있게 */
+    .map-expand-btn.locked {
+      opacity: 0.55;
+      pointer-events: none;
+    }
+
+    /* 크게 보기 중: 아래 가운데에 크고 분명한 '작게 보기' 버튼 */
+    .map-expand-btn.is-expanded {
+      right: auto;
+      left: 50%;
+      bottom: 14px;
+      transform: translateX(-50%);
+      height: 44px;
+      padding: 0 20px;
+      font-size: 14px;
+      border: none;
+      background: var(--green);
+      color: #FFFFFF;
+      box-shadow: 0 8px 20px rgba(20, 28, 24, 0.3);
+    }
+
+    .map-expand-btn.is-expanded:active {
+      transform: translateX(-50%) scale(0.95);
+    }
+
+    #tab-route.map-expanded .route-list-area {
+      display: none;
+    }
+
+    #tab-route.map-expanded .inline-map-card {
+      position: relative;
+      top: auto;
+      margin-bottom: 0;
+    }
+
+    /* 내 일정 툴바: DAY 탭 + (순서 편집 · 장소 추가) */
+    .toolbar-actions {
+      display: flex;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .toolbar-btn {
+      white-space: nowrap;
+      gap: 4px;
+      height: 34px;
+      padding: 0 11px;
+    }
+
+    .day-tabs {
+      min-width: 0;
+    }
+
+    /* 여행기록 머리 카드: 제목 + 같은 크기 버튼 2개 (좁은 화면에서도 줄바꿈 없음) */
+    .history-head-card {
+      padding: 14px 14px 14px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .history-head-title {
+      font-size: 16px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
+    .history-head-btns {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .history-head-btns .btn {
+      white-space: nowrap;
+      height: 36px;
+      padding: 0 12px;
+      min-width: 84px;
+    }
+
+    @media (max-width: 340px) {
+      .history-head-btns .btn {
+        min-width: 0;
+        padding: 0 9px;
+        font-size: 12.5px;
+      }
     }
 
     /* 일정 카드: 비용 표시 */
@@ -2741,6 +3289,14 @@
       lock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
       userEdit: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 10.5-6"/><path d="M18.5 13.5a1.6 1.6 0 0 1 2.3 2.3L16 20.6l-3 .7.7-3Z"/></svg>`,
       leave: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+      chat: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.8A8 8 0 1 1 21 12Z"/><line x1="8.5" y1="10.5" x2="15.5" y2="10.5"/><line x1="8.5" y1="14" x2="13" y2="14"/></svg>`,
+      route: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="5" r="2.5"/><path d="M8.5 19H16a3.5 3.5 0 0 0 0-7H8a3.5 3.5 0 0 1 0-7h7.5"/></svg>`,
+      expand: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/><line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+      shrink: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="4 14 10 14 10 20"/><polyline points="20 10 14 10 14 4"/><line x1="14" y1="10" x2="21" y2="3"/><line x1="3" y1="21" x2="10" y2="14"/></svg>`,
+      undo: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 14 4 9 9 4"/><path d="M20 20v-7a4 4 0 0 0-4-4H4"/></svg>`,
+      swap: `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16"/><polyline points="3 8 7 4 11 8"/><path d="M17 20V4"/><polyline points="13 16 17 20 21 16"/></svg>`,
+      up: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>`,
+      down: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>`,
       coin: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.1 0 2.9 6 1.5 6 4.3 0 1.2-1.3 2.1-3 2.1-1.4 0-2.6-.6-3.1-1.6"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16.5" x2="12" y2="18"/></svg>`,
       chevron: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
       close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
@@ -4300,6 +4856,21 @@
 
     function switchTab(tab) {
       if (isAuthLocked() && tab !== 'account') tab = 'account';
+      // 다른 탭으로 나가면 지도 크게 보기 해제
+      if (tab !== 'route') {
+        mapView.expanded = false;
+        document.getElementById('toast')?.classList.remove('raised');
+        document.getElementById('tab-route')?.classList.remove('map-expanded');
+      }
+      // 다른 탭으로 나가면 저장하지 않은 순서 편집은 취소
+      if (tab !== 'route' && reorderMode.active) {
+        reorderMode.active = false;
+        reorderMode.draft = null;
+        reorderMode.original = null;
+        reorderMode.dragging = false;
+        reorderMode.history = [];
+        reorderMode.highlightIdx = null;
+      }
       document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
       document.querySelectorAll('.nav-item').forEach(b => b.classList.remove('active'));
       const targetPanel = document.getElementById('tab-' + tab);
@@ -4670,6 +5241,8 @@
 
       if (!trip) {
         ensureActiveTripCollabChannel(null);
+        mapView.expanded = false;
+        container.classList.remove('map-expanded');
         container.innerHTML = `
           <div class="empty-box">
             <div class="empty-icon">${ICONS.pin}</div>
@@ -4709,6 +5282,18 @@
       const dayKeys = Object.keys(trip.days).map(Number).sort((a, b) => a - b);
       if (!dayKeys.includes(state.activeDay)) state.activeDay = dayKeys[0] || 1;
       const stops = trip.days[state.activeDay] || [];
+
+      // 순서 편집 모드: 지도·배너 대신 한 줄짜리 목록만 표시
+      if (reorderMode.active) {
+        container.classList.remove('map-expanded');
+        if (reorderMode.dragging) return;
+        if (editable && reorderMode.key === `${trip.id}:${state.activeDay}`) {
+          renderReorderPanel(container, trip);
+          return;
+        }
+        reorderMode.active = false;
+        reorderMode.draft = null;
+      }
 
       const bannerHtml = `
         <div class="route-banner">
@@ -4757,6 +5342,9 @@
           <div class="map-stage">
             <div id="kakaoMapContainer"></div>
             <canvas id="routeCanvas" width="760" height="420"></canvas>
+            <button type="button" class="map-expand-btn ${mapView.expanded ? 'is-expanded' : ''}" id="mapExpandBtn" onclick="toggleMapExpanded()" aria-label="${mapView.expanded ? '지도 작게 보기' : '지도 크게 보기'}">
+              ${mapView.expanded ? ICONS.shrink : ICONS.expand}<span>${mapView.expanded ? '작게 보기' : '크게 보기'}</span>
+            </button>
           </div>
           ${isAdmin() ? `
             <div class="map-status-note ${kakaoMapState.lastError ? 'err' : ''}" id="kakaoMapStatusNote">
@@ -4777,7 +5365,12 @@
               <button type="button" class="day-tab ${d === state.activeDay ? 'active' : ''}" onclick="selectDay(${d})">DAY ${d}</button>
             `).join('')}
           </div>
-          ${editable ? `<button type="button" class="btn btn-primary btn-sm" onclick="openAddStopModal()">+ 장소 추가</button>` : ''}
+          ${editable ? `
+            <div class="toolbar-actions">
+              ${stops.length >= 2 ? `<button type="button" class="btn btn-sage btn-sm toolbar-btn" onclick="enterReorderMode()">${ICONS.swap}<span>순서 편집</span></button>` : ''}
+              <button type="button" class="btn btn-primary btn-sm toolbar-btn" onclick="openAddStopModal()">+ 장소 추가</button>
+            </div>
+          ` : ''}
         </div>
       `;
 
@@ -4796,8 +5389,10 @@
       } else {
         bodyHtml = `
           <div class="hint-bar">
-            <span>${editable ? '오른쪽 ⠿ 아이콘을 잡고 끌어서 순서 이동' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
-            <span>${stops.length}곳</span>
+            <span>${editable ? '카드를 누르면 지도에서 위치를 보여줘요' : '열람 전용 모드 (초대된 동행자만 편집 가능)'}</span>
+            ${editable && stops.length >= 3
+              ? `<button type="button" class="nearest-sort-btn" id="nearestSortBtn" onclick="sortStopsByNearest()">${ICONS.route}<span>가까운 순 정렬</span></button>`
+              : `<span style="flex-shrink:0;">${stops.length}곳</span>`}
           </div>
           ${stops.map((s, idx) => `
             <div class="stop-card" data-stop-idx="${idx}" ${editable ? 'draggable="false"' : ''}>
@@ -4809,7 +5404,6 @@
                   ${typeof s.cost === 'number' && s.cost > 0 ? `<div class="stop-cost">${ICONS.coin}<span>${s.cost.toLocaleString('ko-KR')}원</span></div>` : ''}
                   ${s.desc && s.desc.replace(/\s+/g, '') !== (s.address || '').replace(/\s+/g, '') ? `<div class="stop-meta">${escapeHtml(s.desc)}</div>` : ''}
                 </div>
-                ${editable ? `<span class="drag-handle" role="button" aria-label="끌어서 순서 이동" title="끌어서 순서 이동">${ICONS.grip}</span>` : ''}
               </div>
               ${s.address || s.memo ? `
                 <div class="stop-extra">
@@ -4845,13 +5439,505 @@
         stopFocus.source = null;
       }
 
-      container.innerHTML = bannerHtml + mapBoxHtml + toolbarHtml + bodyHtml;
-      bindStopDragAndDrop(container, editable);
+      container.classList.toggle('map-expanded', mapView.expanded);
+      container.innerHTML = bannerHtml + mapBoxHtml + `<div class="route-list-area">${toolbarHtml}${bodyHtml}</div>`;
       bindStopFocus(container);
       applyStopFocusDom();
+      if (mapView.expanded) applyExpandedMapHeight();
       updateStickyMapAndFocus();
       renderItineraryRouteMap(stops, trip.city);
       updateConsecutiveStopDistances(stops, trip.city);
+    }
+
+    /* ===== 지도 크게 보기 / 작게 보기 ===== */
+    const mapView = {
+      expanded: false,
+      lockUntil: 0,     // 전환 직후 잠깐 버튼 잠금 (연속 터치로 바로 되돌아가는 실수 방지)
+      hintShown: false
+    };
+
+    // 크게 보기: 상단 일정 정보 카드 아래부터 하단 메뉴 위까지 지도로 채움
+    function applyExpandedMapHeight() {
+      const stage = document.querySelector('#tab-route .inline-map-card .map-stage');
+      if (!stage) return;
+      const navH = document.querySelector('nav.bottom-nav')?.offsetHeight || 0;
+      const top = stage.getBoundingClientRect().top + window.scrollY;
+      const card = stage.closest('.inline-map-card');
+      const below = card ? (card.getBoundingClientRect().bottom - stage.getBoundingClientRect().bottom) : 12;
+      const h = Math.max(280, Math.round(window.innerHeight - top - navH - below - 12));
+      stage.style.height = `${h}px`;
+    }
+
+    function relayoutMapAfterResize() {
+      clearTimeout(relayoutMapAfterResize._t);
+      relayoutMapAfterResize._t = setTimeout(() => {
+        const map = kakaoMapState.mapInstance;
+        const kakaoVisible = Boolean(map && kakaoMapState.mapContainerEl && kakaoMapState.mapContainerEl.classList.contains('active'));
+        if (kakaoVisible && typeof map.relayout === 'function') {
+          map.relayout();
+          if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
+          else if (kakaoMapState.routeBounds) map.setBounds(kakaoMapState.routeBounds);
+        } else {
+          drawRouteCanvas(kakaoMapState.canvasStops || [], kakaoMapState.canvasCity || '');
+        }
+      }, 300);
+    }
+
+    function setMapExpanded(expanded) {
+      const tab = document.getElementById('tab-route');
+      mapView.expanded = expanded;
+      if (!tab) return;
+      tab.classList.toggle('map-expanded', expanded);
+      const btn = document.getElementById('mapExpandBtn');
+      if (btn) {
+        btn.classList.toggle('is-expanded', expanded);
+        btn.setAttribute('aria-label', expanded ? '지도 작게 보기' : '지도 크게 보기');
+        btn.innerHTML = `${expanded ? ICONS.shrink : ICONS.expand}<span>${expanded ? '작게 보기' : '크게 보기'}</span>`;
+      }
+      const stage = document.querySelector('#tab-route .inline-map-card .map-stage');
+      // 크게 보기 중에는 안내 문구(토스트)를 '작게 보기' 버튼 위로 올려서 버튼을 가리지 않게
+      document.getElementById('toast')?.classList.toggle('raised', expanded);
+      window.scrollTo(0, 0);
+      if (expanded) {
+        const mapCard = tab.querySelector('.inline-map-card');
+        if (mapCard) mapCard.classList.remove('stuck');
+        applyExpandedMapHeight();
+      } else if (stage) {
+        stage.style.height = '';
+      }
+      relayoutMapAfterResize();
+    }
+
+    function toggleMapExpanded() {
+      const now = Date.now();
+      if (now < mapView.lockUntil) return;
+      mapView.lockUntil = now + 700;
+      const btn = document.getElementById('mapExpandBtn');
+      if (btn) {
+        btn.classList.add('locked');
+        setTimeout(() => btn.classList.remove('locked'), 700);
+      }
+      setMapExpanded(!mapView.expanded);
+      if (mapView.expanded && !mapView.hintShown) {
+        mapView.hintShown = true;
+        showToast("지도를 크게 봐요 · 아래 '작게 보기'로 돌아갈 수 있어요");
+      }
+    }
+
+    window.addEventListener('resize', () => {
+      if (mapView.expanded && !reorderMode.active) {
+        applyExpandedMapHeight();
+        relayoutMapAfterResize();
+      }
+    });
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape' && mapView.expanded && document.getElementById('tab-route')?.classList.contains('active')
+          && !document.getElementById('modalBackdrop')?.classList.contains('open')) {
+        setMapExpanded(false);
+      }
+    });
+
+    /* ===== 가까운 순 정렬 (첫 장소 기준, 가장 가까운 곳부터 차례로) ===== */
+    let nearestSortBusy = false;
+
+    function hasStopCoords(s) {
+      return s && typeof s.lat === 'number' && typeof s.lon === 'number' && !isNaN(s.lat) && !isNaN(s.lon);
+    }
+
+    // 장소 순서대로 이은 직선거리 합계 (좌표 없는 장소는 건너뜀)
+    function calcRouteMeters(stops) {
+      const pts = (stops || []).filter(hasStopCoords);
+      let sum = 0;
+      for (let i = 1; i < pts.length; i++) sum += calcHaversineMeters(pts[i - 1].lat, pts[i - 1].lon, pts[i].lat, pts[i].lon);
+      return sum;
+    }
+
+    async function sortStopsByNearest() {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip) || nearestSortBusy) return;
+      const stops = trip.days[state.activeDay] || [];
+      if (stops.length < 3) return;
+
+      nearestSortBusy = true;
+      const btn = document.getElementById('nearestSortBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.querySelector('span').textContent = '계산 중...';
+      }
+      try {
+        await Promise.all(stops.map(s => hasStopCoords(s) ? null : resolveStopCoordinates(s, trip.city)));
+      } catch (e) {}
+      nearestSortBusy = false;
+      if (getActiveTrip() !== trip) return;
+
+      const first = stops[0];
+      if (!hasStopCoords(first)) {
+        renderActiveTab();
+        showToast('첫 번째 장소의 위치를 몰라서 정렬할 수 없어요.');
+        return;
+      }
+      const pool = stops.slice(1).filter(hasStopCoords);
+      const noCoord = stops.slice(1).filter(s => !hasStopCoords(s));
+      const ordered = [first];
+      let cur = first;
+      while (pool.length) {
+        let bestIdx = 0;
+        let bestDist = Infinity;
+        pool.forEach((s, i) => {
+          const d = calcHaversineMeters(cur.lat, cur.lon, s.lat, s.lon);
+          if (d < bestDist) {
+            bestDist = d;
+            bestIdx = i;
+          }
+        });
+        cur = pool.splice(bestIdx, 1)[0];
+        ordered.push(cur);
+      }
+      ordered.push(...noCoord);
+
+      if (ordered.every((s, i) => s === stops[i])) {
+        renderActiveTab();
+        showToast('이미 가까운 순서로 되어 있어요.');
+        return;
+      }
+
+      // 바로 저장하지 않고 순서 편집 화면에서 지도로 확인 → 완료를 눌러야 저장
+      enterReorderMode();
+      if (!reorderMode.active) return;
+      reorderMode.history.push(reorderMode.draft.slice());
+      reorderMode.draft = ordered;
+      reorderMode.highlightIdx = null;
+      renderActiveTab();
+      showToast(noCoord.length
+        ? `가까운 순으로 정렬했어요 (위치 모르는 ${noCoord.length}곳은 맨 뒤) · 확인 후 완료`
+        : '가까운 순으로 정렬했어요 · 지도로 확인하고 완료를 눌러 주세요');
+    }
+
+    /* ===== 순서 편집 모드 ===== */
+    const reorderMode = {
+      active: false,
+      key: '',        // '여행id:DAY'
+      draft: null,    // 편집 중인 순서 (장소 객체 배열)
+      original: null, // 시작 시점 순서 (변경 여부 확인용)
+      dragging: false, // 끄는 중에는 자동 동기화로 화면을 다시 그리지 않음
+      history: [],    // 되돌리기용: 옮기기 직전 순서들
+      highlightIdx: null // 지도에서 크게 보여 줄 장소 (방금 옮긴 장소·누른 장소)
+    };
+
+    function enterReorderMode() {
+      const trip = getActiveTrip();
+      if (!ensureCanEdit(trip)) return;
+      const stops = trip.days[state.activeDay] || [];
+      if (stops.length < 2) return;
+      reorderMode.active = true;
+      reorderMode.key = `${trip.id}:${state.activeDay}`;
+      reorderMode.draft = stops.slice();
+      reorderMode.original = stops.slice();
+      reorderMode.history = [];
+      reorderMode.highlightIdx = null;
+      stopFocus.idx = null;
+      stopFocus.source = null;
+      mapView.expanded = false;
+      window.scrollTo(0, 0);
+      renderActiveTab();
+    }
+
+    // 되돌리기: 직전에 옮긴 것부터 하나씩 취소
+    function undoReorder() {
+      if (!reorderMode.active || !reorderMode.history.length) return;
+      const prev = reorderMode.history.pop();
+      // 되돌린 뒤 위치가 바뀐 장소를 지도에서 강조
+      const before = reorderMode.draft;
+      reorderMode.draft = prev;
+      const movedIdx = prev.findIndex((s, i) => s !== before[i]);
+      reorderMode.highlightIdx = movedIdx === -1 ? null : movedIdx;
+      renderActiveTab();
+      if (movedIdx !== -1) flashReorderRow(movedIdx);
+    }
+
+    function pushReorderHistory() {
+      reorderMode.history.push(reorderMode.draft.slice());
+      if (reorderMode.history.length > 50) reorderMode.history.shift();
+    }
+
+    function cancelReorderMode() {
+      reorderMode.active = false;
+      reorderMode.draft = null;
+      reorderMode.original = null;
+      reorderMode.history = [];
+      reorderMode.highlightIdx = null;
+      renderActiveTab();
+      window.scrollTo(0, 0);
+    }
+
+    function isReorderChanged() {
+      const d = reorderMode.draft || [];
+      const o = reorderMode.original || [];
+      return d.length !== o.length || d.some((s, i) => s !== o[i]);
+    }
+
+    async function finishReorderMode() {
+      const trip = getActiveTrip();
+      if (!trip || !reorderMode.active) return;
+      if (!isReorderChanged()) {
+        cancelReorderMode();
+        return;
+      }
+      if (!ensureCanEdit(trip)) return;
+
+      // 편집하는 동안 동행자가 장소를 바꿨을 수도 있으니 현재 목록 기준으로 순서만 적용
+      const current = trip.days[state.activeDay] || [];
+      const used = new Set();
+      const ordered = [];
+      reorderMode.draft.forEach(d => {
+        let hit = current.find(c => c === d && !used.has(c));
+        if (!hit && d.id) hit = current.find(c => c.id === d.id && !used.has(c));
+        if (hit) {
+          used.add(hit);
+          ordered.push(hit);
+        }
+      });
+      current.forEach(c => {
+        if (!used.has(c)) ordered.push(c); // 편집 중 새로 추가된 장소는 맨 뒤에
+      });
+
+      trip.days[state.activeDay] = ordered;
+      reorderMode.active = false;
+      reorderMode.draft = null;
+      reorderMode.original = null;
+      reorderMode.history = [];
+      reorderMode.highlightIdx = null;
+      stopFocus.idx = null;
+      renderActiveTab();
+      window.scrollTo(0, 0);
+      showToast('일정 순서를 저장했어요.');
+      await commitTripEdit(trip);
+    }
+
+    function renderReorderPanel(container, trip) {
+      const draft = reorderMode.draft || [];
+      const changed = isReorderChanged();
+      const undoCount = reorderMode.history.length;
+      const hi = reorderMode.highlightIdx;
+      container.innerHTML = `
+        <div class="reorder-head">
+          <div class="reorder-head-card">
+            <div class="reorder-head-top">
+              <div class="reorder-title">DAY ${state.activeDay} 순서 편집</div>
+              <div class="reorder-actions">
+                <button type="button" class="reorder-cancel-btn" onclick="cancelReorderMode()">취소</button>
+                <button type="button" class="reorder-done-btn" id="reorderDoneBtn" onclick="finishReorderMode()">완료</button>
+              </div>
+            </div>
+            <div class="reorder-head-sub">
+              <span class="reorder-sub">${changed ? reorderDistanceText() : '⠿를 끌거나 ▲▼로 옮겨 주세요'}</span>
+              <button type="button" class="reorder-undo-btn" id="reorderUndoBtn" ${undoCount ? '' : 'disabled'} onclick="undoReorder()">
+                ${ICONS.undo}<span>되돌리기${undoCount ? ` ${undoCount}` : ''}</span>
+              </button>
+            </div>
+          </div>
+          <div class="reorder-map">
+            <div class="map-stage">
+              <div id="kakaoMapContainer"></div>
+              <canvas id="routeCanvas" width="760" height="420"></canvas>
+            </div>
+          </div>
+        </div>
+        <div class="reorder-list" id="reorderList">
+          ${draft.map((s, i) => `
+            <div class="reorder-row ${i === hi ? 'is-selected' : ''}" data-ri="${i}">
+              <span class="reorder-num">${i + 1}</span>
+              <div class="reorder-info">
+                <div class="reorder-name">${escapeHtml(s.name || '')}</div>
+                <div class="reorder-meta">${escapeHtml(formatStopTimeLine(s))}</div>
+              </div>
+              <button type="button" class="reorder-arrow" aria-label="위로" ${i === 0 ? 'disabled' : ''} onclick="moveReorderItem(${i}, -1)">${ICONS.up}</button>
+              <button type="button" class="reorder-arrow" aria-label="아래로" ${i === draft.length - 1 ? 'disabled' : ''} onclick="moveReorderItem(${i}, 1)">${ICONS.down}</button>
+              <span class="reorder-handle" role="button" aria-label="끌어서 순서 이동">${ICONS.grip}</span>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      bindReorderDrag(container);
+      // 줄을 누르면 지도에서 그 장소 마커를 크게 표시
+      container.querySelectorAll('.reorder-row').forEach(row => {
+        row.addEventListener('click', e => {
+          if (e.target.closest('button, .reorder-handle')) return;
+          selectReorderRow(Number(row.getAttribute('data-ri')), false);
+        });
+      });
+      // 편집 중인 순서대로 지도에 번호·경로 다시 그리기
+      renderItineraryRouteMap(draft, trip.city);
+    }
+
+    // 순서가 바뀌면 이동 거리(직선) 변화를 함께 보여 줌
+    function reorderDistanceText() {
+      const before = calcRouteMeters(reorderMode.original);
+      const after = calcRouteMeters(reorderMode.draft);
+      if (before > 0 && after > 0 && Math.abs(before - after) >= 50) {
+        return `<strong>순서가 바뀌었어요</strong> · 직선 ${formatDistanceMeters(before)} → <strong>${formatDistanceMeters(after)}</strong>`;
+      }
+      return '<strong>순서가 바뀌었어요</strong> · 완료를 눌러 저장';
+    }
+
+    // 편집 화면: 지도 마커만 강조 (확대·이동 없이 전체 경로는 그대로 보여 줌)
+    function highlightMarkerOnly(idx) {
+      const map = kakaoMapState.mapInstance;
+      const kakaoVisible = Boolean(map && kakaoMapState.mapContainerEl && kakaoMapState.mapContainerEl.classList.contains('active'));
+      if (kakaoVisible) {
+        kakaoMapState.markerEls.forEach((el, i) => {
+          if (!el) return;
+          el.classList.toggle('active', i === idx);
+          el.classList.toggle('dim', idx !== null && idx !== undefined && i !== idx);
+        });
+        kakaoMapState.markerOverlays.forEach((ov, i) => {
+          if (ov && typeof ov.setZIndex === 'function') ov.setZIndex(i === idx ? 10 : 1);
+        });
+        return;
+      }
+      const canvas = document.getElementById('routeCanvas');
+      if (canvas && !canvas.classList.contains('hidden-map')) {
+        drawRouteCanvas(kakaoMapState.canvasStops || [], kakaoMapState.canvasCity || '', idx);
+      }
+    }
+
+    function selectReorderRow(idx, scrollToRow) {
+      reorderMode.highlightIdx = idx;
+      document.querySelectorAll('#reorderList .reorder-row').forEach(r => {
+        r.classList.toggle('is-selected', Number(r.getAttribute('data-ri')) === idx);
+      });
+      highlightMarkerOnly(idx);
+      if (scrollToRow) {
+        const row = document.querySelector(`#reorderList .reorder-row[data-ri="${idx}"]`);
+        const head = document.querySelector('.reorder-head');
+        if (row && head) {
+          const top = window.scrollY + row.getBoundingClientRect().top - head.getBoundingClientRect().bottom - 10;
+          window.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
+        }
+        flashReorderRow(idx);
+      }
+    }
+
+    function flashReorderRow(idx) {
+      const row = document.querySelector(`#reorderList .reorder-row[data-ri="${idx}"]`);
+      if (!row) return;
+      row.classList.add('just-moved');
+      setTimeout(() => row.classList.remove('just-moved'), 600);
+    }
+
+    function moveReorderItem(idx, delta) {
+      const draft = reorderMode.draft;
+      const to = idx + delta;
+      if (!draft || to < 0 || to >= draft.length) return;
+      pushReorderHistory();
+      const [item] = draft.splice(idx, 1);
+      draft.splice(to, 0, item);
+      reorderMode.highlightIdx = to;
+      renderActiveTab();
+      flashReorderRow(to);
+      // 옮긴 줄이 화면 밖으로 나가면 따라가기
+      const row = document.querySelector(`#reorderList .reorder-row[data-ri="${to}"]`);
+      if (row) {
+        const r = row.getBoundingClientRect();
+        const headBottom = document.querySelector('.reorder-head')?.getBoundingClientRect().bottom || 0;
+        if (r.top < headBottom + 8 || r.bottom > window.innerHeight - 90) {
+          window.scrollBy({ top: r.top < headBottom + 8 ? r.top - headBottom - 16 : r.bottom - (window.innerHeight - 110), behavior: 'smooth' });
+        }
+      }
+    }
+
+    // ⠿ 손잡이 끌기 (마우스·터치 공통, 화면 끝에 가면 자동 스크롤)
+    function bindReorderDrag(container) {
+      const list = container.querySelector('#reorderList');
+      if (!list) return;
+
+      list.querySelectorAll('.reorder-handle').forEach(handle => {
+        handle.addEventListener('pointerdown', e => {
+          if (e.button !== undefined && e.button !== 0) return;
+          e.preventDefault();
+          const row = handle.closest('.reorder-row');
+          const fromIdx = Number(row.getAttribute('data-ri'));
+          let lastY = e.clientY;
+          let scrollRaf = 0;
+          reorderMode.dragging = true;
+          row.classList.add('dragging');
+          const pointerId = e.pointerId;
+
+          const rows = () => Array.from(list.querySelectorAll('.reorder-row'));
+          const placeRow = () => {
+            // 끌고 있는 줄을 손가락 위치에 따라 이웃 줄과 자리 바꿈
+            row.style.transform = '';
+            const others = rows().filter(r => r !== row);
+            let before = null;
+            for (const o of others) {
+              const r = o.getBoundingClientRect();
+              if (lastY < r.top + r.height / 2) {
+                before = o;
+                break;
+              }
+            }
+            if (before) {
+              if (row.nextElementSibling !== before) list.insertBefore(row, before);
+            } else if (list.lastElementChild !== row) {
+              list.appendChild(row);
+            }
+            rows().forEach((r, i) => {
+              const num = r.querySelector('.reorder-num');
+              if (num) num.textContent = String(i + 1);
+            });
+            // 손가락을 따라 살짝 떠 있는 느낌
+            const rr = row.getBoundingClientRect();
+            const offset = lastY - (rr.top + rr.height / 2);
+            row.style.transform = `translateY(${Math.max(-24, Math.min(24, offset))}px)`;
+          };
+
+          const autoScroll = () => {
+            scrollRaf = 0;
+            const headBottom = document.querySelector('.reorder-head')?.getBoundingClientRect().bottom || 0;
+            const bottomLimit = window.innerHeight - 100;
+            let dy = 0;
+            if (lastY < headBottom + 40) dy = -Math.min(14, (headBottom + 40 - lastY) / 3 + 4);
+            else if (lastY > bottomLimit - 40) dy = Math.min(14, (lastY - (bottomLimit - 40)) / 3 + 4);
+            if (dy) {
+              window.scrollBy(0, dy);
+              placeRow();
+              scrollRaf = requestAnimationFrame(autoScroll);
+            }
+          };
+
+          // 줄을 옮기면 브라우저가 손잡이의 포인터 연결을 끊기 때문에, 움직임은 화면 전체(window)에서 받음
+          const onMove = ev => {
+            if (ev.pointerId !== pointerId) return;
+            lastY = ev.clientY;
+            placeRow();
+            if (!scrollRaf) scrollRaf = requestAnimationFrame(autoScroll);
+          };
+
+          const onUp = ev => {
+            if (ev && ev.pointerId !== pointerId) return;
+            window.removeEventListener('pointermove', onMove);
+            window.removeEventListener('pointerup', onUp);
+            window.removeEventListener('pointercancel', onUp);
+            if (scrollRaf) cancelAnimationFrame(scrollRaf);
+            reorderMode.dragging = false;
+            row.classList.remove('dragging');
+            row.style.transform = '';
+            const toIdx = rows().indexOf(row);
+            if (toIdx !== -1 && toIdx !== fromIdx && reorderMode.draft) {
+              pushReorderHistory();
+              const [item] = reorderMode.draft.splice(fromIdx, 1);
+              reorderMode.draft.splice(toIdx, 0, item);
+              reorderMode.highlightIdx = toIdx;
+            }
+            renderActiveTab();
+            if (toIdx !== fromIdx) flashReorderRow(toIdx);
+          };
+
+          window.addEventListener('pointermove', onMove);
+          window.addEventListener('pointerup', onUp);
+          window.addEventListener('pointercancel', onUp);
+        });
+      });
     }
 
     /* ===== 내 일정: 지도 고정 + 일정 카드 ↔ 지도 마커 연동 ===== */
@@ -4950,8 +6036,13 @@
 
     // 카드를 누르면 그 카드에 초점 + 카드가 지도 바로 아래로 오도록 스크롤
     function focusStopFromTap(idx) {
+      if (reorderMode.active) {
+        selectReorderRow(idx, true);
+        return;
+      }
       stopFocus.lockUntil = Date.now() + 900;
       setActiveStop(idx, 'tap');
+      if (mapView.expanded) return; // 크게 보기 중에는 지도 안에서만 초점 이동
       const card = document.querySelector(`#tab-route .stop-card[data-stop-idx="${idx}"]`);
       const mapCard = document.querySelector('#tab-route .inline-map-card');
       if (!card || !mapCard) return;
@@ -4978,6 +6069,7 @@
 
       const headerH = document.querySelector('header')?.offsetHeight || 0;
       document.documentElement.style.setProperty('--header-h', `${headerH}px`);
+      if (mapView.expanded) return;
 
       const rect = mapCard.getBoundingClientRect();
       const stuck = window.scrollY > 0 && rect.top <= headerH + 1;
@@ -6483,12 +7575,17 @@
         } else if (validPoints.length > 1) {
           kakaoMapState.mapInstance.setBounds(bounds);
         }
-        // 다시 그려진 경우에도 선택 중이던 장소에 초점 유지
-        if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
+        // 다시 그려진 경우에도 선택 중이던 장소에 초점 유지 (순서 편집 중에는 마커 강조만)
+        if (reorderMode.active) highlightMarkerOnly(reorderMode.highlightIdx);
+        else if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
         setTimeout(() => {
           if (kakaoMapState.mapInstance && typeof kakaoMapState.mapInstance.relayout === 'function') {
             kakaoMapState.mapInstance.relayout();
-            if (stopFocus.idx !== null) focusMapOnStop(stopFocus.idx, { instant: true });
+            if (reorderMode.active) {
+              if (kakaoMapState.routeBounds) kakaoMapState.mapInstance.setBounds(kakaoMapState.routeBounds);
+            } else if (stopFocus.idx !== null) {
+              focusMapOnStop(stopFocus.idx, { instant: true });
+            }
           }
         }, 80);
       } catch (err) {
@@ -6516,12 +7613,20 @@
       }
     }
 
-    function drawRouteCanvas(stops, city, activeIdx = stopFocus.idx) {
+    function drawRouteCanvas(stops, city, activeIdx = (reorderMode.active ? reorderMode.highlightIdx : stopFocus.idx)) {
       kakaoMapState.canvasStops = stops;
       kakaoMapState.canvasCity = city;
       setTimeout(() => {
         const canvas = document.getElementById('routeCanvas');
         if (!canvas) return;
+        // 화면에 보이는 크기 비율에 맞춰 그림 크기 조정 (크게 보기에서 늘어나 보이지 않게)
+        const cw = canvas.clientWidth;
+        const ch = canvas.clientHeight;
+        if (cw > 0 && ch > 0) {
+          const targetH = Math.max(300, Math.round(760 * ch / cw));
+          if (canvas.width !== 760) canvas.width = 760;
+          if (canvas.height !== targetH) canvas.height = targetH;
+        }
         const ctx = canvas.getContext('2d');
         const W = canvas.width;
         const H = canvas.height;
@@ -7407,16 +8512,11 @@
       `;
 
       el.innerHTML = `
-        <div class="card" style="padding:15px 16px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;">
-            <div>
-              <div style="font-size:16px;font-weight:800;">여행기록 (${myTrips.length})</div>
-              <div style="font-size:12px;color:var(--muted);margin-top:2px;">오늘(${todayIso}) 기준 · 최신순 정렬</div>
-            </div>
-            <div style="display:flex;gap:6px;">
-              <button type="button" class="btn btn-outline btn-sm" onclick="openJoinModal()">코드 합류</button>
-              <button type="button" class="btn btn-primary btn-sm" onclick="setCreateMode('manual'); switchTab('create')">+ 새 일정</button>
-            </div>
+        <div class="card history-head-card">
+          <div class="history-head-title">여행기록 (${myTrips.length})</div>
+          <div class="history-head-btns">
+            <button type="button" class="btn btn-outline btn-sm" onclick="openJoinModal()">코드 합류</button>
+            <button type="button" class="btn btn-primary btn-sm" onclick="setCreateMode('manual'); switchTab('create')">+ 새 일정</button>
           </div>
         </div>
         ${renderSection('다가오는 여행', '다가오는 여행', 'var(--sage)', 'var(--green)', upcomingTrips, '예정된 다가오는 여행이 없습니다.', 'upcoming')}
@@ -7503,11 +8603,25 @@
             </div>
 
             <div style="display:flex;flex-direction:column;gap:9px;margin-top:16px;">
+              <button type="button" class="btn btn-sage" onclick="openFeedbackModal()">${ICONS.chat}<span>문의하기 · 개선 의견 보내기</span></button>
               <button type="button" class="btn btn-outline" onclick="confirmLogout()">로그아웃</button>
             </div>
           </div>
-          ${u.role === 'admin' ? supabaseCardHtml : ''}
+          ${u.role === 'admin' ? `
+            <div class="card" id="adminFeedbackCard">
+              <div class="fb-admin-head">
+                <div style="display:flex;align-items:center;gap:6px;font-size:14.5px;font-weight:800;">${ICONS.chat}<span>문의함</span><span class="fb-count" id="fbNewCount"></span></div>
+                <button type="button" class="btn btn-sage btn-sm" onclick="loadAdminFeedback()">새로고침</button>
+              </div>
+              <div class="fb-filter" id="fbFilter">
+                ${[['new', '미확인'], ['done', '처리 완료'], ['all', '전체']].map(([k, label]) => `<button type="button" class="fb-filter-btn ${adminFeedback.filter === k ? 'active' : ''}" data-f="${k}" onclick="setAdminFeedbackFilter('${k}')">${label}</button>`).join('')}
+              </div>
+              <div id="fbAdminList"><div class="invite-empty">불러오는 중...</div></div>
+            </div>
+            ${supabaseCardHtml}
+          ` : ''}
         `;
+        if (u.role === 'admin') loadAdminFeedback();
         return;
       }
 
@@ -7623,6 +8737,217 @@
           </button>
         </div>
       `);
+    }
+
+    /* ===== 문의하기 (사용자) · 문의함 (관리자) — tripic_feedback · 10 SQL ===== */
+    const FEEDBACK_CATEGORIES = { suggestion: '개선 제안', bug: '오류 신고', other: '기타' };
+    const adminFeedback = { filter: 'new', rows: [] };
+
+    function formatKstDateTime(iso) {
+      try {
+        return new Date(iso).toLocaleString('ko-KR', {
+          timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false
+        });
+      } catch (e) {
+        return String(iso || '').slice(0, 16);
+      }
+    }
+
+    function friendlyFeedbackError(e) {
+      const msg = String((e && e.message) || '');
+      if (/FEEDBACK_RATE_LIMIT/.test(msg)) return '문의는 하루에 10건까지 보낼 수 있어요. 내일 다시 보내 주세요.';
+      if (/tripic_feedback/.test(msg) && /(does not exist|Could not find|schema cache)/i.test(msg)) return '서버에 문의 기능이 아직 없습니다. 10 SQL을 실행해 주세요.';
+      if (/content_chk/.test(msg)) return '내용을 1~1000자로 입력해 주세요.';
+      return friendlyDbError(e);
+    }
+
+    function openFeedbackModal() {
+      if (!state.currentUser) return;
+      openModal(`
+        <div class="sheet-head">
+          <div>
+            <div class="modal-title" style="margin-bottom:2px;">문의하기</div>
+            <div class="sheet-sub">불편한 점이나 있었으면 하는 기능을 알려 주세요. 관리자가 확인해요.</div>
+          </div>
+          <button type="button" class="sheet-close" aria-label="닫기" onclick="closeModal()">${ICONS.close}</button>
+        </div>
+        <div class="field">
+          <label>종류</label>
+          <div class="tag-group" id="fbCategory">
+            ${Object.entries(FEEDBACK_CATEGORIES).map(([k, label], i) => `<button type="button" class="choice-chip ${i === 0 ? 'selected' : ''}" data-cat="${k}" onclick="selectSingle(this, 'fbCategory')">${label}</button>`).join('')}
+          </div>
+        </div>
+        <div class="field">
+          <label>내용</label>
+          <textarea id="fbContent" rows="6" maxlength="1000" placeholder="예: 일정 카드에서 바로 메모를 쓸 수 있으면 좋겠어요."
+                    oninput="document.getElementById('fbCharCount').textContent = this.value.length; document.getElementById('fbErr').classList.remove('show')"></textarea>
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;">
+            <div class="error-text" id="fbErr" style="margin-top:0;"></div>
+            <span style="font-size:11.5px;color:var(--muted);margin-left:auto;"><span id="fbCharCount">0</span> / 1000</span>
+          </div>
+        </div>
+        <div class="modal-actions" style="margin-top:4px;">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-primary" id="fbSubmitBtn" onclick="submitFeedback()">보내기</button>
+        </div>
+        <div class="fb-my-wrap">
+          <div class="invite-section-title" style="margin-top:18px;"><span>내가 보낸 문의</span></div>
+          <div id="fbMyList"><div class="invite-empty">불러오는 중...</div></div>
+        </div>
+      `);
+      loadMyFeedback();
+    }
+
+    async function loadMyFeedback() {
+      const box = document.getElementById('fbMyList');
+      const me = getCurrentActorId();
+      if (!box || !me) return;
+      try {
+        const rows = await sbRestFetch(`tripic_feedback?select=id,category,content,status,created_at&user_id=eq.${encodeURIComponent(me)}&order=created_at.desc&limit=5`);
+        const list = Array.isArray(rows) ? rows : [];
+        if (!document.getElementById('fbMyList')) return;
+        box.innerHTML = list.length
+          ? list.map(r => `
+              <div class="fb-item">
+                <div class="fb-item-top">
+                  <span class="fb-cat">${escapeHtml(FEEDBACK_CATEGORIES[r.category] || '기타')}</span>
+                  <span class="fb-status ${r.status === 'done' ? 'done' : ''}">${r.status === 'done' ? '확인 완료' : '확인 전'}</span>
+                  <span class="fb-date">${escapeHtml(formatKstDateTime(r.created_at))}</span>
+                </div>
+                <div class="fb-content clamp">${escapeHtml(r.content)}</div>
+              </div>
+            `).join('')
+          : `<div class="invite-empty">아직 보낸 문의가 없어요.</div>`;
+      } catch (e) {
+        box.innerHTML = `<div class="invite-empty">${escapeHtml(friendlyFeedbackError(e))}</div>`;
+      }
+    }
+
+    async function submitFeedback() {
+      const content = (document.getElementById('fbContent')?.value || '').trim();
+      const catBtn = document.querySelector('#fbCategory .choice-chip.selected');
+      const category = catBtn ? catBtn.getAttribute('data-cat') : 'suggestion';
+      if (!content) {
+        showFieldError('fbErr', '내용을 입력해 주세요.');
+        document.getElementById('fbContent')?.focus();
+        return;
+      }
+      const btn = document.getElementById('fbSubmitBtn');
+      if (btn) {
+        btn.disabled = true;
+        btn.textContent = '보내는 중...';
+      }
+      try {
+        await sbRestFetch('tripic_feedback', {
+          method: 'POST',
+          headers: { 'Prefer': 'return=minimal' },
+          body: { category, content: content.slice(0, 1000) }
+        });
+      } catch (e) {
+        if (btn) {
+          btn.disabled = false;
+          btn.textContent = '보내기';
+        }
+        showFieldError('fbErr', friendlyFeedbackError(e));
+        return;
+      }
+      closeModal();
+      showToast('문의를 보냈어요. 소중한 의견 감사합니다!');
+    }
+
+    async function loadAdminFeedback() {
+      if (!isAdmin()) return;
+      const listEl = document.getElementById('fbAdminList');
+      if (!listEl) return;
+      try {
+        const rows = await sbRestFetch('tripic_feedback?select=*&order=created_at.desc&limit=100');
+        adminFeedback.rows = Array.isArray(rows) ? rows : [];
+        renderAdminFeedback();
+      } catch (e) {
+        listEl.innerHTML = `<div class="invite-empty">${escapeHtml(friendlyFeedbackError(e))}</div>`;
+      }
+    }
+
+    function setAdminFeedbackFilter(f) {
+      adminFeedback.filter = f;
+      document.querySelectorAll('#fbFilter .fb-filter-btn').forEach(b => b.classList.toggle('active', b.getAttribute('data-f') === f));
+      renderAdminFeedback();
+    }
+
+    function renderAdminFeedback() {
+      const listEl = document.getElementById('fbAdminList');
+      if (!listEl) return;
+      const all = adminFeedback.rows || [];
+      const newCount = all.filter(r => r.status !== 'done').length;
+      const countEl = document.getElementById('fbNewCount');
+      if (countEl) {
+        countEl.textContent = newCount ? `미확인 ${newCount}` : '';
+        countEl.style.display = newCount ? '' : 'none';
+      }
+      const rows = adminFeedback.filter === 'all' ? all : all.filter(r => (r.status === 'done') === (adminFeedback.filter === 'done'));
+      if (!rows.length) {
+        listEl.innerHTML = `<div class="invite-empty">${adminFeedback.filter === 'new' ? '확인할 새 문의가 없어요.' : '문의가 없어요.'}</div>`;
+        return;
+      }
+      listEl.innerHTML = rows.map(r => `
+        <div class="fb-item ${r.status === 'done' ? 'is-done' : ''}">
+          <div class="fb-item-top">
+            <span class="fb-cat">${escapeHtml(FEEDBACK_CATEGORIES[r.category] || '기타')}</span>
+            <span class="fb-author">${escapeHtml(r.nickname || '탈퇴한 회원')}${r.login_id ? ` · ${escapeHtml(r.login_id)}` : ''}</span>
+            <span class="fb-date">${escapeHtml(formatKstDateTime(r.created_at))}</span>
+          </div>
+          <div class="fb-content">${escapeHtml(r.content)}</div>
+          <div class="fb-actions">
+            <button type="button" class="btn btn-sm ${r.status === 'done' ? 'btn-outline' : 'btn-primary'}" onclick="setFeedbackStatus('${escapeHtml(r.id)}', '${r.status === 'done' ? 'new' : 'done'}')">${r.status === 'done' ? '미확인으로' : '처리 완료'}</button>
+            <button type="button" class="btn btn-sm btn-danger" onclick="deleteFeedback('${escapeHtml(r.id)}')">삭제</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function setFeedbackStatus(id, status) {
+      if (!isAdmin()) return;
+      try {
+        await sbRestFetch(`tripic_feedback?id=eq.${encodeURIComponent(id)}`, {
+          method: 'PATCH', headers: { 'Prefer': 'return=minimal' }, body: { status }
+        });
+      } catch (e) {
+        showToast(friendlyFeedbackError(e));
+        return;
+      }
+      const row = adminFeedback.rows.find(r => r.id === id);
+      if (row) row.status = status;
+      renderAdminFeedback();
+      showToast(status === 'done' ? '처리 완료로 표시했어요.' : '미확인으로 되돌렸어요.');
+    }
+
+    function deleteFeedback(id) {
+      if (!isAdmin()) return;
+      const row = adminFeedback.rows.find(r => r.id === id);
+      openModal(`
+        <div class="modal-title">문의 삭제</div>
+        <p style="font-size:13.5px;color:var(--muted);line-height:1.55;">
+          ${escapeHtml(row ? (row.nickname || '탈퇴한 회원') : '')}님의 문의를 삭제할까요? 삭제하면 되돌릴 수 없어요.
+        </p>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-outline" onclick="closeModal()">취소</button>
+          <button type="button" class="btn btn-danger" onclick="confirmDeleteFeedback('${escapeHtml(id)}')">삭제</button>
+        </div>
+      `);
+    }
+
+    async function confirmDeleteFeedback(id) {
+      try {
+        await sbRestFetch(`tripic_feedback?id=eq.${encodeURIComponent(id)}`, { method: 'DELETE', headers: { 'Prefer': 'return=minimal' } });
+      } catch (e) {
+        closeModal();
+        showToast(friendlyFeedbackError(e));
+        return;
+      }
+      adminFeedback.rows = adminFeedback.rows.filter(r => r.id !== id);
+      closeModal();
+      renderAdminFeedback();
+      showToast('문의를 삭제했어요.');
     }
 
     function openNicknameModal() {
