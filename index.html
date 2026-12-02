@@ -604,6 +604,21 @@
       font-weight: 700;
     }
 
+    /* 일정 정보 카드: 최근 수정한 사람만 표시 */
+    .last-editor-strip {
+      justify-content: flex-start;
+      gap: 6px;
+    }
+
+    .last-editor-strip span {
+      opacity: 0.8;
+      font-weight: 700;
+    }
+
+    .last-editor-strip strong {
+      font-weight: 800;
+    }
+
     .live-dot {
       display: inline-block;
       width: 8px;
@@ -5810,14 +5825,11 @@
               </div>
             ` : ''}
           </div>
-          <div class="collab-status-strip">
-            <div>
-              ${editable
-                ? `<span class="live-dot"></span><span id="collabLivePeersText">${escapeHtml(formatLivePeersText())}</span>`
-                : `<span>열람 전용 · 초대된 동행자만 편집 가능</span>`}
+          ${trip.lastEditor ? `
+            <div class="collab-status-strip last-editor-strip">
+              ${ICONS.pencil}<span>최근 수정</span><strong>${escapeHtml(displayMemberName(trip.lastEditor))}</strong>
             </div>
-            ${trip.lastEditor ? `<span style="opacity:0.8;font-size:11px;">최근: ${escapeHtml(displayMemberName(trip.lastEditor))}</span>` : ''}
-          </div>
+          ` : ''}
         </div>
       `;
 
