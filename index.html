@@ -637,6 +637,11 @@
       height: 236px;
     }
 
+    /* 일반 회원: 숨길 안내 문구가 없으니 커진 높이만큼 아래 여백을 줄여 목록이 밀리지 않게 */
+    .inline-map-card.stuck:not(.has-note) {
+      margin-bottom: -14px;
+    }
+
     .map-head-label {
       font-size: 12.5px;
       font-weight: 800;
@@ -689,6 +694,8 @@
       gap: 8px;
       margin-bottom: 8px;
       padding: 0 2px;
+      /* '전체 보기' 버튼이 나타나도 높이가 변하지 않게 고정 */
+      height: 26px;
     }
 
     .map-stage {
@@ -1102,6 +1109,25 @@
       cursor: pointer;
       min-width: 0;
       white-space: nowrap;
+    }
+
+    .mode-btn[aria-disabled="true"] {
+      color: var(--muted);
+      opacity: 0.7;
+      cursor: not-allowed;
+    }
+
+    .soon-badge {
+      display: inline-block;
+      font-size: 10px;
+      font-weight: 800;
+      color: var(--muted);
+      background: #FFFFFF;
+      border: 1px solid var(--border);
+      padding: 1px 6px;
+      border-radius: 99px;
+      margin-left: 3px;
+      vertical-align: 1px;
     }
 
     .mode-btn.active {
@@ -1803,6 +1829,21 @@
       box-shadow: 0 0 0 4px var(--sage);
     }
 
+    /* 일정 카드: 비용 표시 */
+    .stop-cost {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      margin-top: 5px;
+      padding: 3px 9px;
+      border-radius: 99px;
+      background: #FFF6D6;
+      color: #7A5C00;
+      font-size: 12px;
+      font-weight: 800;
+      white-space: nowrap;
+    }
+
     /* 지도 초점과 연결된 일정 카드: 살짝 커지는 효과 */
     .stop-card {
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease;
@@ -2352,7 +2393,7 @@
         <div class="card">
           <div class="mode-switch">
             <button type="button" class="mode-btn active" id="modeManualBtn" onclick="setCreateMode('manual')">직접 일정 짜기</button>
-            <button type="button" class="mode-btn" id="modeAiBtn" onclick="setCreateMode('ai')">AI 일정 추천</button>
+            <button type="button" class="mode-btn" id="modeAiBtn" onclick="setCreateMode('ai')" aria-disabled="true">AI 일정 추천 <span class="soon-badge">준비 중</span></button>
           </div>
 
           <div class="field ac-wrap">
@@ -2526,6 +2567,8 @@
 
   <script>
     const SESSION_KEY = 'tripic_session_v2';
+    // AI 일정 추천: 기능 개발 전이라 잠시 비활성화
+    const AI_RECOMMEND_ENABLED = false;
     const SAVED_USER_ID_KEY = 'tripic_saved_userid_v2';
     const USERS_REGISTRY_KEY = 'tripic_users_registry_v2';
     const KAKAO_APP_KEY_STORAGE = 'tripic_kakao_js_key_v1';
@@ -2698,6 +2741,7 @@
       lock: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>`,
       userEdit: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="8" r="4"/><path d="M3 21a7 7 0 0 1 10.5-6"/><path d="M18.5 13.5a1.6 1.6 0 0 1 2.3 2.3L16 20.6l-3 .7.7-3Z"/></svg>`,
       leave: `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>`,
+      coin: `<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15 9.5c-.6-1-1.7-1.5-3-1.5-1.7 0-3 .9-3 2.1 0 2.9 6 1.5 6 4.3 0 1.2-1.3 2.1-3 2.1-1.4 0-2.6-.6-3.1-1.6"/><line x1="12" y1="6" x2="12" y2="8"/><line x1="12" y1="16.5" x2="12" y2="18"/></svg>`,
       chevron: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>`,
       close: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
       warn: `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:1px;"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`
@@ -3102,7 +3146,7 @@
         activeTripId: (loaded && loaded.activeTripId) || null,
         activeDay: (loaded && loaded.activeDay) || 1,
         viewMode: (loaded && loaded.viewMode) || 'timeline',
-        createMode: (loaded && loaded.createMode) || 'manual',
+        createMode: AI_RECOMMEND_ENABLED ? ((loaded && loaded.createMode) || 'manual') : 'manual',
         currentUser: userObj || null,
         users: [],
         guestId: null,
@@ -4104,7 +4148,6 @@
         </div>
         <div>${itemsHtml}</div>
         <div style="margin-top:12px;padding-top:12px;border-top:1px solid var(--border);display:flex;gap:8px;">
-          <button type="button" class="btn btn-sage btn-sm" style="flex:1;" onclick="simulateIncomingInvite()">초대 알림 테스트</button>
           <button type="button" class="btn btn-primary btn-sm" style="flex:1;" onclick="closeModal()">닫기</button>
         </div>
       `);
@@ -4504,6 +4547,11 @@
     }
 
     function setCreateMode(mode) {
+      // AI 일정 추천은 개발 전이라 잠시 막아 둠 (AI_RECOMMEND_ENABLED = true 로 다시 켤 수 있음)
+      if (mode === 'ai' && !AI_RECOMMEND_ENABLED) {
+        showToast('AI 일정 추천은 준비 중이에요. 곧 만나요!');
+        mode = 'manual';
+      }
       state.createMode = mode;
       document.getElementById('modeManualBtn').classList.toggle('active', mode === 'manual');
       document.getElementById('modeAiBtn').classList.toggle('active', mode === 'ai');
@@ -4627,16 +4675,22 @@
             <div class="empty-icon">${ICONS.pin}</div>
             <div class="empty-title">아직 계획된 여행 일정이 없어요</div>
             <div class="empty-desc">
-              원하는 장소를 하나씩 직접 담거나,<br/>
-              AI 추천으로 첫 여행 일정을 시작해 보세요.
+              원하는 장소를 하나씩 직접 담아<br/>
+              첫 여행 일정을 시작해 보세요.
             </div>
             <div class="empty-btns">
               <button type="button" class="btn btn-primary" onclick="setCreateMode('manual'); switchTab('create')">
                 직접 내 여행 일정 만들기
               </button>
-              <button type="button" class="btn btn-sage" onclick="setCreateMode('ai'); switchTab('create')">
-                AI로 새 여행 일정 만들기
-              </button>
+              ${AI_RECOMMEND_ENABLED ? `
+                <button type="button" class="btn btn-sage" onclick="setCreateMode('ai'); switchTab('create')">
+                  AI로 새 여행 일정 만들기
+                </button>
+              ` : `
+                <button type="button" class="btn btn-sage" disabled aria-disabled="true" style="opacity:0.55;cursor:not-allowed;">
+                  AI로 새 여행 일정 만들기 <span class="soon-badge">준비 중</span>
+                </button>
+              `}
               <button type="button" class="btn btn-outline" onclick="openJoinModal()">
                 초대 코드로 동행 일정 합류
               </button>
@@ -4691,7 +4745,7 @@
       `;
 
       const mapBoxHtml = `
-        <div class="inline-map-card">
+        <div class="inline-map-card ${isAdmin() ? 'has-note' : ''}">
           <div class="inline-map-header">
             <span class="map-head-label" id="mapHeadLabel">DAY ${state.activeDay} 이동 동선 지도</span>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
@@ -4704,13 +4758,15 @@
             <div id="kakaoMapContainer"></div>
             <canvas id="routeCanvas" width="760" height="420"></canvas>
           </div>
-          <div class="map-status-note ${kakaoMapState.lastError ? 'err' : ''}" id="kakaoMapStatusNote">
-            ${kakaoMapState.lastError
-              ? `카카오맵 SDK/도메인 확인 필요 (${escapeHtml(kakaoMapState.lastError)}) · 기본 동선 지도로 표시 중`
-              : (kakaoMapState.sdkLoaded
-                ? 'Kakao Maps Open API (services) 연결됨 · 실제 지도 위에 동선 표시 중'
-                : 'Kakao Maps Open API (services) 연결 시도 중...')}
-          </div>
+          ${isAdmin() ? `
+            <div class="map-status-note ${kakaoMapState.lastError ? 'err' : ''}" id="kakaoMapStatusNote">
+              ${kakaoMapState.lastError
+                ? `카카오맵 SDK/도메인 확인 필요 (${escapeHtml(kakaoMapState.lastError)}) · 기본 동선 지도로 표시 중`
+                : (kakaoMapState.sdkLoaded
+                  ? 'Kakao Maps Open API (services) 연결됨 · 실제 지도 위에 동선 표시 중'
+                  : 'Kakao Maps Open API (services) 연결 시도 중...')}
+            </div>
+          ` : ''}
         </div>
       `;
 
@@ -4750,6 +4806,7 @@
                 <div class="stop-info">
                   <div class="stop-cat">${escapeHtml(formatStopTimeLine(s))}</div>
                   <div class="stop-title">${escapeHtml(s.name)}</div>
+                  ${typeof s.cost === 'number' && s.cost > 0 ? `<div class="stop-cost">${ICONS.coin}<span>${s.cost.toLocaleString('ko-KR')}원</span></div>` : ''}
                   ${s.desc && s.desc.replace(/\s+/g, '') !== (s.address || '').replace(/\s+/g, '') ? `<div class="stop-meta">${escapeHtml(s.desc)}</div>` : ''}
                 </div>
                 ${editable ? `<span class="drag-handle" role="button" aria-label="끌어서 순서 이동" title="끌어서 순서 이동">${ICONS.grip}</span>` : ''}
@@ -5364,8 +5421,12 @@
             </select>
           </div>
           <div class="field">
-            <label>방문 시간</label>
-            <input class="input" id="newStopTime" value="${escapeHtml(cur.time || '14:00')}" />
+            <label>방문 시간 (24시간)</label>
+            <input class="input" type="text" id="newStopTime" inputmode="numeric" maxlength="5" autocomplete="off"
+                   value="${escapeHtml(normalizeTimeValue(cur.time))}" placeholder="00:00"
+                   oninput="handleStopTimeTyping(this, 'newStopTimeErr')"
+                   style="letter-spacing:0.08em;font-weight:800;" />
+            <div class="error-text" id="newStopTimeErr">00:00~23:59 형식으로 입력해 주세요.</div>
           </div>
         </div>
         <div class="field">
@@ -5393,7 +5454,15 @@
       }
 
       const cat = document.getElementById('newStopCat')?.value || cur.cat || '명소/산책';
-      const time = (document.getElementById('newStopTime')?.value || '').trim() || cur.time || '14:00';
+      // 방문 시간: 비워두면 '시간 미정', 입력하면 HH:MM(00:00~23:59)으로 저장
+      const timeInp = document.getElementById('newStopTime');
+      const parsedTime = parseStopTimeInput(timeInp ? timeInp.value : '');
+      if (!parsedTime.ok) {
+        document.getElementById('newStopTimeErr')?.classList.add('show');
+        if (timeInp) timeInp.focus();
+        return;
+      }
+      const time = parsedTime.value;
       const descOrAddr = (document.getElementById('newStopDesc')?.value || '').trim();
       const matched = selectedPlaceMeta && selectedPlaceMeta.name === name ? selectedPlaceMeta : null;
 
@@ -6091,11 +6160,22 @@
     }
 
     // 숫자만 받아 'HH:MM'으로 자동 콜론 삽입
-    function handleStopTimeTyping(el) {
+    function handleStopTimeTyping(el, errId = 'stopTimeErr') {
       const digits = (el.value || '').replace(/[^0-9]/g, '').slice(0, 4);
       el.value = digits.length > 2 ? `${digits.slice(0, 2)}:${digits.slice(2)}` : digits;
-      const errEl = document.getElementById('stopTimeErr');
+      const errEl = document.getElementById(errId);
       if (errEl) errEl.classList.remove('show');
+    }
+
+    // 방문 시간 입력값 검사: 빈칸 → '' (시간 미정), 4자리 → 'HH:MM', 그 외 → 오류
+    function parseStopTimeInput(raw) {
+      const digits = String(raw || '').replace(/[^0-9]/g, '');
+      if (!digits) return { ok: true, value: '' };
+      if (digits.length !== 4) return { ok: false, value: '' };
+      const hh = parseInt(digits.slice(0, 2), 10);
+      const mm = parseInt(digits.slice(2), 10);
+      if (isNaN(hh) || isNaN(mm) || hh > 23 || mm > 59) return { ok: false, value: '' };
+      return { ok: true, value: `${digits.slice(0, 2)}:${digits.slice(2)}` };
     }
 
     // 방문 시간이 비어 있으면 '시간 미정'으로 표시
